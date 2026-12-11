@@ -148,6 +148,12 @@ struct ContentView: View {
         }
         .toolbarRole(.editor)
         .toolbarBackground(.visible, for: .windowToolbar)
+        .overlay(alignment: .top) {
+            // Keep the toolbar boundary visible with the hidden-titlebar style.
+            Divider()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .sheet(isPresented: $showExportSheet) {
             ExportSheet(viewModel: viewModel)
         }

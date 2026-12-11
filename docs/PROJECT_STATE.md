@@ -12,7 +12,7 @@
 - **Focus:** v1.1.0 (build 1100) prep. Sparkle auto-updates wired and build-verified (menu item, appcast, EdDSA key in 99-AUTH). CHANGELOG has the v1.1.0 entry. Release is fully runnable from the M1 Max (Developer ID cert, notary profile `notary-FDMSRXXN73`, Sparkle key all present). Remaining before release: README feature update, rebuild DMG, notarize, sign appcast entry, fresh screenshots, dark-mode color audit (320 refs).
 - **Status:** in progress
 - **Last updated:** 2026-12-11
-- **Latest validation:** Toolbar-title fix merged; follow-up toolbar polish uses compact neutral controls, right-aligned bandwidth selector, section-aware toolbar heading, and permanently visible/resizable navigation. Fresh Debug build 1.1.0 (1100) passed; Atlas verified layout and saved Mbit/s / MB/s selections across relaunches. Parallel/Sequential now persists across quit/relaunch; minimum content height is 480 pt. Release/core-flow acceptance remains open. Next: README feature update, then release preparation. See [session](sessions/2026-12-11.md).
+- **Latest validation:** Toolbar-title fix merged; follow-up toolbar polish uses compact neutral controls, right-aligned bandwidth selector, section-aware toolbar heading, a subtle system separator beneath the toolbar, and permanently visible/resizable navigation. Fresh Debug build 1.1.0 (1100) passed; Atlas verified layout and saved Mbit/s / MB/s selections across relaunches. Parallel/Sequential now persists across quit/relaunch; minimum content height is 480 pt. Release/core-flow acceptance remains open. Next: README feature update, then release preparation. See [session](sessions/2026-12-11.md).
 
 ## Progress
 ```
@@ -54,7 +54,6 @@
 - [ ] Fresh screenshots in `03_Screenshots/`
 
 ## Blockers
-- Visual follow-up awaiting user choice: subtle native separator beneath toolbar/traffic-light area versus a different background. Mode persistence and minimum-height changes are complete; the separator is not implemented.
 - v1.1.0 DMG not yet built — the old `APP/NetworkQuality-v1.0.3/NetworkQuality-1.0.3.dmg` is stale (predates the May 29 features); rebuild as 1.1.0, then notarize and capture fresh screenshots into `03_Screenshots/`.
 - SourceKit indexer shows stale "Cannot find X in scope" diagnostics — xcodebuild builds clean, cosmetic only. Xcode reindex clears it.
 - This folder is a **Syncthing copy where `.git` doesn't survive sync**; if the local repo vanishes, re-attach with init → add origin → fetch → `reset --mixed origin/main` (see Claude memory `git-repo-recovery`).

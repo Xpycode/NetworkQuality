@@ -3,7 +3,7 @@
 ## 2026
 
 ### December
-- [2026-12-11](2026-12-11.md) — Merged toolbar-title fix; compact toolbar, section heading and permanent navigation; Parallel/Sequential persistence fixed after clarification; minimum height increased
+- [2026-12-11](2026-12-11.md) — Merged toolbar-title fix; compact toolbar, section heading and permanent navigation; Parallel/Sequential persistence fixed after clarification; minimum height increased and toolbar separator verified
 
 ### April
 - [2026-04-14](2026-04-14.md) — Fix 3–5s launch stall (DispatchSemaphore on MainActor) and ship v1.0.2
