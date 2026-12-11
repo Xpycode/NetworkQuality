@@ -14,6 +14,9 @@ struct NetworkQualityApp: App {
                 .accentColor(themeManager.accentColor)
         }
         .windowStyle(.hiddenTitleBar)
+        // Hide the app name the toolbar still draws under .hiddenTitleBar;
+        // otherwise the HSplitView divider runs through it.
+        .windowToolbarStyle(.unified(showsTitle: false))
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(after: .appInfo) {
