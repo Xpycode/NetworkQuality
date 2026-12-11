@@ -10,6 +10,24 @@ struct ContentView: View {
     @State private var showExportSheet = false
     @AppStorage("speedUnit") private var speedUnitRaw = SpeedUnit.mbps.rawValue
 
+    private var sectionTitle: String {
+        switch selectedTab {
+        case 0: return "Speed Test"
+        case 1: return "Results"
+        case 2: return "Test History"
+        case 3: return "Settings"
+        case 4: return "Diagnostics"
+        case 5: return "Multi-Server"
+        case 6: return "Route Map"
+        case 7: return "Multi-Server History"
+        case 8: return "Diagnostics History"
+        case 9: return "LAN Speed"
+        case 10: return "LAN Speed History"
+        case 11: return "VPN Compare"
+        default: return "NetworkQuality"
+        }
+    }
+
     var body: some View {
         HSplitView {
             List(selection: $selectedTab) {
@@ -89,13 +107,14 @@ struct ContentView: View {
         }
         .autosaveSplitView(named: "NetworkQualityMainSplit")
         .toolbar {
-            if #available(macOS 26.0, *) {
-                ToolbarSpacer(.flexible, placement: .primaryAction)
-            } else {
-                ToolbarItem(placement: .principal) {
-                    Spacer()
-                }
+            ToolbarItem(placement: .principal) {
+                Text(sectionTitle)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
             }
+            .compactToolbarBackground()
 
             ToolbarItemGroup(placement: .primaryAction) {
                 // Clear button — history tab only

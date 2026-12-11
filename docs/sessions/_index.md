@@ -3,7 +3,7 @@
 ## 2026
 
 ### December
-- [2026-12-11](2026-12-11.md) — Merged toolbar-title fix; compact toolbar and permanent navigation follow-up, bandwidth-unit persistence verified in Atlas
+- [2026-12-11](2026-12-11.md) — Merged toolbar-title fix; compact toolbar, section heading and permanent navigation; unit-reset report open despite passing Atlas checks
 
 ### April
 - [2026-04-14](2026-04-14.md) — Fix 3–5s launch stall (DispatchSemaphore on MainActor) and ship v1.0.2
