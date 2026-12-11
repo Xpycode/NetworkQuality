@@ -3,7 +3,7 @@
 ## 2026
 
 ### December
-- [2026-12-11](2026-12-11.md) — v1.1.1 notarized; real Sparkle 1100→1110 upgrade passed with history/preferences retained. Layout/privacy accepted. 9/11 tasks complete; offline/LAN/exports/clean install + publication pending. Candidate running; helper cleaned, no push.
+- [2026-12-11](2026-12-11.md) — v1.1.1 notarized; real Sparkle 1100→1110 upgrade passed with history/preferences retained. Layout/privacy accepted. 9/11 tasks complete; offline/LAN/exports/clean install + publication pending. Candidate running; source pushed on release branch, main feed unchanged.
 
 ### April
 - [2026-04-14](2026-04-14.md) — Fix 3–5s launch stall (DispatchSemaphore on MainActor) and ship v1.0.2

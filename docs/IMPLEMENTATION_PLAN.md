@@ -153,3 +153,6 @@ Execution: serial release chain (shared package identity and signing order); ind
 | SHIP-07/11 | Operator/environment gates; coordinator prepared local appcast/notes/package | User explicitly says offline/LAN/exports pending; clean install still open; public publication unapproved | No commit/push/publication | Blocked/incomplete, 9/11 complete |
 
 Final artifact folder: `APP/ReleaseCandidates/2026-12-11-v1.1.1/`. User desktop handoff verified 1.1.1/1110, exact candidate executable; left running. No helper recovery remains. Final instructions/evidence in current session Resume and updated RELEASE_ACCEPTANCE.md.
+
+### Source checkpoint follow-up
+User authorized commit/push after log close. `56b7f6f9981c17929c893cdca1f6d25aa9adc6f6` captures the previously overlapping release source/assets/vendor/tests/docs and was pushed on `fix/v1.1.0-ship-readiness`, including signing prerequisite `4e9fa68`. This resolves the earlier commit exception for SHIP-09/10 and inherited implemented tasks. No main-feed/release publication; SHIP-07/11 gates unchanged.

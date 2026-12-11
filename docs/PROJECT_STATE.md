@@ -16,11 +16,11 @@
 - **Latest validation:** v1.1.1 universal app/DMG Accepted, stapled/Gatekeeper/EdDSA verified; actual Sparkle 1100→1110 install/relaunch and preference/history retention passed in Atlas. Export/log/IPv6 headless checks passed.
 
 ## Now
-- **Next:** Complete [remaining v1.1.1 operator checks](RELEASE_ACCEPTANCE.md#remaining-operator-checks-on-v111). Then resolve source checkpoint and publication approval. No public-feed test claimed.
-- **Execution:** [Release fixes](IMPLEMENTATION_PLAN.md): 9/11 complete; SHIP-09/10 passed. SHIP-07/11 blocked on manual acceptance and publication disposition. No publication/push authorized.
+- **Next:** Complete [remaining v1.1.1 operator checks](RELEASE_ACCEPTANCE.md#remaining-operator-checks-on-v111). Then obtain publication approval. No public-feed test claimed.
+- **Execution:** [Release fixes](IMPLEMENTATION_PLAN.md): 9/11 complete; SHIP-09/10 passed. SHIP-07/11 blocked on manual acceptance and publication disposition. Branch backup pushed; no main-feed/release publication authorized.
 
 ## Recent
-- v1.1.1 app/DMG notarized; real Sparkle update passed and retained preferences/history. Candidate launched for testing.
+- v1.1.1 source committed/pushed on the release branch; app/DMG notarized, real update passed, candidate running.
 - Manual v1.0.2 → v1.1.0 upgrade clarified; website note captured for publication, installation acceptance pending.
 - Wave 3 package accepted by Apple; app and DMG stapled, local appcast signed, fresh screenshots saved.
 - Final packaged app passed real-provider diagnostics and history checks; remaining acceptance is explicit.
