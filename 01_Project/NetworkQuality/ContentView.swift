@@ -9,46 +9,43 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var showExportSheet = false
     @AppStorage("speedUnit") private var speedUnitRaw = SpeedUnit.mbps.rawValue
-    @AppStorage("showSidebar") private var showSidebar: Bool = true
 
     var body: some View {
         HSplitView {
-            if showSidebar {
-                List(selection: $selectedTab) {
-                    Section("Test") {
-                        Label("Speed Test", systemImage: "speedometer")
-                            .tag(0)
-                        Label("Results", systemImage: "list.bullet.clipboard")
-                            .tag(1)
-                        Label("History", systemImage: "clock")
-                            .tag(2)
-                    }
-
-                    Section("Tools") {
-                        Label("Diagnostics", systemImage: "network")
-                            .tag(4)
-                        Label("Multi-Server", systemImage: "server.rack")
-                            .tag(5)
-                        Label("Route Map", systemImage: "map")
-                            .tag(6)
-                        Label("LAN Speed", systemImage: "wifi")
-                            .tag(9)
-                        Label("VPN Compare", systemImage: "network.badge.shield.half.filled")
-                            .tag(11)
-                    }
-
-                    Section("History") {
-                        Label("Multi-Server", systemImage: "clock.arrow.2.circlepath")
-                            .tag(7)
-                        Label("Diagnostics", systemImage: "doc.text.magnifyingglass")
-                            .tag(8)
-                        Label("LAN Speed", systemImage: "clock.badge.checkmark")
-                            .tag(10)
-                    }
+            List(selection: $selectedTab) {
+                Section("Test") {
+                    Label("Speed Test", systemImage: "speedometer")
+                        .tag(0)
+                    Label("Results", systemImage: "list.bullet.clipboard")
+                        .tag(1)
+                    Label("History", systemImage: "clock")
+                        .tag(2)
                 }
-                .listStyle(.sidebar)
-                .frame(minWidth: 180, idealWidth: 220, maxWidth: 320)
+
+                Section("Tools") {
+                    Label("Diagnostics", systemImage: "network")
+                        .tag(4)
+                    Label("Multi-Server", systemImage: "server.rack")
+                        .tag(5)
+                    Label("Route Map", systemImage: "map")
+                        .tag(6)
+                    Label("LAN Speed", systemImage: "wifi")
+                        .tag(9)
+                    Label("VPN Compare", systemImage: "network.badge.shield.half.filled")
+                        .tag(11)
+                }
+
+                Section("History") {
+                    Label("Multi-Server", systemImage: "clock.arrow.2.circlepath")
+                        .tag(7)
+                    Label("Diagnostics", systemImage: "doc.text.magnifyingglass")
+                        .tag(8)
+                    Label("LAN Speed", systemImage: "clock.badge.checkmark")
+                        .tag(10)
+                }
             }
+            .listStyle(.sidebar)
+            .frame(minWidth: 180, idealWidth: 220, maxWidth: 320)
 
             // Main content
             Group {
@@ -92,8 +89,12 @@ struct ContentView: View {
         }
         .autosaveSplitView(named: "NetworkQualityMainSplit")
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                PaneToggleButton(isOn: $showSidebar, iconName: "sidebar.leading", help: "Toggle Sidebar")
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+            } else {
+                ToolbarItem(placement: .principal) {
+                    Spacer()
+                }
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
@@ -106,7 +107,7 @@ struct ContentView: View {
                     }
                     .help("Clear History")
                     .disabled(viewModel.results.isEmpty)
-                    .buttonStyle(FCPToolbarButtonStyle())
+                    .buttonStyle(CompactToolbarButtonStyle())
                 }
 
                 // Share button — results tab only
@@ -118,22 +119,13 @@ struct ContentView: View {
                     }
                     .help("Share Result")
                     .disabled(viewModel.currentResult == nil)
-                    .buttonStyle(FCPToolbarButtonStyle())
+                    .buttonStyle(CompactToolbarButtonStyle())
                 }
 
-                // Speed unit toggle
-                HStack(spacing: 2) {
-                    Button("Mbit/s") {
-                        speedUnitRaw = SpeedUnit.mbps.rawValue
-                    }
-                    .buttonStyle(FCPToolbarButtonStyle(isOn: speedUnitRaw == SpeedUnit.mbps.rawValue))
-
-                    Button("MB/s") {
-                        speedUnitRaw = SpeedUnit.mbytes.rawValue
-                    }
-                    .buttonStyle(FCPToolbarButtonStyle(isOn: speedUnitRaw == SpeedUnit.mbytes.rawValue))
-                }
+                // AppStorage restores the last selected unit on every launch.
+                ToolbarSpeedUnitSelector(selection: $speedUnitRaw)
             }
+            .compactToolbarBackground()
         }
         .toolbarRole(.editor)
         .toolbarBackground(.visible, for: .windowToolbar)

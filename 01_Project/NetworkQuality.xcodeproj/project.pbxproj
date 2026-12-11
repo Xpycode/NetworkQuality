@@ -38,7 +38,7 @@
 		A11111110000000000000032 /* AppleNetworkQualityRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000032 /* AppleNetworkQualityRunner.swift */; };
 		A11111110000000000000033 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* Theme.swift */; };
 		A11111110000000000000034 /* FCPToolbarButtonStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000034 /* FCPToolbarButtonStyle.swift */; };
-		A11111110000000000000035 /* PaneToggleButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* PaneToggleButton.swift */; };
+		A11111110000000000000035 /* ToolbarControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* ToolbarControls.swift */; };
 		A11111110000000000000036 /* View+SplitViewAutosave.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000036 /* View+SplitViewAutosave.swift */; };
 		A11111110000000000000037 /* UpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000037 /* UpdateController.swift */; };
 		A11111110000000000000038 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A18000000000000000000002 /* Sparkle */; };
@@ -79,7 +79,7 @@
 		A10000000000000000000032 /* AppleNetworkQualityRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleNetworkQualityRunner.swift; sourceTree = "<group>"; };
 		A10000000000000000000033 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		A10000000000000000000034 /* FCPToolbarButtonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FCPToolbarButtonStyle.swift; sourceTree = "<group>"; };
-		A10000000000000000000035 /* PaneToggleButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaneToggleButton.swift; sourceTree = "<group>"; };
+		A10000000000000000000035 /* ToolbarControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarControls.swift; sourceTree = "<group>"; };
 		A10000000000000000000036 /* View+SplitViewAutosave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "View+SplitViewAutosave.swift"; sourceTree = "<group>"; };
 		A10000000000000000000037 /* UpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -189,7 +189,7 @@
 			children = (
 				A10000000000000000000033 /* Theme.swift */,
 				A10000000000000000000034 /* FCPToolbarButtonStyle.swift */,
-				A10000000000000000000035 /* PaneToggleButton.swift */,
+				A10000000000000000000035 /* ToolbarControls.swift */,
 				A10000000000000000000036 /* View+SplitViewAutosave.swift */,
 			);
 			path = Theme;
@@ -301,7 +301,7 @@
 				A11111110000000000000031 /* NetworkToolsShareCardView.swift in Sources */,
 				A11111110000000000000033 /* Theme.swift in Sources */,
 				A11111110000000000000034 /* FCPToolbarButtonStyle.swift in Sources */,
-				A11111110000000000000035 /* PaneToggleButton.swift in Sources */,
+				A11111110000000000000035 /* ToolbarControls.swift in Sources */,
 				A11111110000000000000036 /* View+SplitViewAutosave.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -12,7 +12,7 @@
 - **Focus:** v1.1.0 (build 1100) prep. Sparkle auto-updates wired and build-verified (menu item, appcast, EdDSA key in 99-AUTH). CHANGELOG has the v1.1.0 entry. Release is fully runnable from the M1 Max (Developer ID cert, notary profile `notary-FDMSRXXN73`, Sparkle key all present). Remaining before release: README feature update, rebuild DMG, notarize, sign appcast entry, fresh screenshots, dark-mode color audit (320 refs).
 - **Status:** in progress
 - **Last updated:** 2026-12-11
-- **Latest validation:** Toolbar-title fix from `claude/ecstatic-planck-ga0ppt` merged into main; fresh Debug build 1.1.0 (1100) passed and Atlas verified the hidden title with sidebar resizing/toggling and relaunch. Release/core-flow acceptance remains open. Next: README feature update, then release preparation. See [session](sessions/2026-12-11.md).
+- **Latest validation:** Toolbar-title fix merged; follow-up toolbar polish uses compact neutral controls, right-aligned bandwidth selector, and permanently visible/resizable navigation. Fresh Debug build 1.1.0 (1100) passed; Atlas verified layout and saved Mbit/s / MB/s selections across relaunches. Release/core-flow acceptance remains open. Next: README feature update, then release preparation. See [session](sessions/2026-12-11.md).
 
 ## Progress
 ```
