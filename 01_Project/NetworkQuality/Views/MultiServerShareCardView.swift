@@ -361,6 +361,7 @@ class MultiServerShareService {
 
         guard let image = cardView.renderAsImage() else {
             multiServerShareLogger.error("Failed to render multi-server card image")
+            ExportFailurePresenter.preparationFailed { self.saveCard(results: results) }
             return
         }
 
@@ -372,7 +373,7 @@ class MultiServerShareService {
 
         savePanel.begin { response in
             if response == .OK, let url = savePanel.url {
-                self.saveImage(image, to: url)
+                self.saveImage(image, to: url) { self.saveCard(results: results) }
             }
         }
     }
@@ -410,6 +411,7 @@ class MultiServerShareService {
     func savePDFReport(results: [SpeedTestResult], timestamp: Date = Date()) {
         guard let pdfData = generatePDFReport(results: results, timestamp: timestamp) else {
             multiServerShareLogger.error("Failed to generate multi-server PDF report")
+            ExportFailurePresenter.preparationFailed { self.savePDFReport(results: results, timestamp: timestamp) }
             return
         }
 
@@ -421,7 +423,7 @@ class MultiServerShareService {
 
         savePanel.begin { response in
             if response == .OK, let url = savePanel.url {
-                try? pdfData.write(to: url)
+                ExportFailurePresenter.save(pdfData, to: url) { self.savePDFReport(results: results, timestamp: timestamp) }
             }
         }
     }
@@ -460,19 +462,16 @@ class MultiServerShareService {
         return pdfData as Data
     }
 
-    private func saveImage(_ image: NSImage, to url: URL) {
+    private func saveImage(_ image: NSImage, to url: URL, retry: @escaping () -> Void) {
         guard let tiffData = image.tiffRepresentation,
               let bitmapRep = NSBitmapImageRep(data: tiffData),
               let pngData = bitmapRep.representation(using: .png, properties: [:]) else {
             multiServerShareLogger.error("Failed to convert image to PNG format")
+            ExportFailurePresenter.preparationFailed(retry: retry)
             return
         }
 
-        do {
-            try pngData.write(to: url)
-        } catch {
-            multiServerShareLogger.error("Failed to save image: \(error.localizedDescription)")
-        }
+        ExportFailurePresenter.save(pngData, to: url, retry: retry)
     }
 
     private func formattedDateForFilename() -> String {

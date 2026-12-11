@@ -3,15 +3,30 @@ import MapKit
 
 // MARK: - Geographic Traceroute View
 
-struct GeoTracerouteView: View {
-    @StateObject private var tracerouteService = TracerouteService()
-    @StateObject private var geoService = GeoIPService()
-    @State private var targetHost = ""
-    @State private var selectedHop: GeoTracerouteHop?
-    @State private var mapPosition: MapCameraPosition = .region(MKCoordinateRegion(
+/// Owned by the main window so leaving Route Map does not discard the current trace.
+/// This is session state only: hosts and routes are not newly persisted to disk.
+@MainActor
+final class RouteMapSession: ObservableObject {
+    let tracerouteService = TracerouteService()
+    let geoService = GeoIPService()
+    @Published var targetHost = ""
+    @Published var selectedHop: GeoTracerouteHop?
+    @Published var mapPosition: MapCameraPosition = .region(MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 37.0, longitude: -95.0),
         span: MKCoordinateSpan(latitudeDelta: 60, longitudeDelta: 60)
     ))
+}
+
+struct GeoTracerouteView: View {
+    @ObservedObject var session: RouteMapSession
+    @ObservedObject private var tracerouteService: TracerouteService
+    @ObservedObject private var geoService: GeoIPService
+
+    init(session: RouteMapSession) {
+        self.session = session
+        self.tracerouteService = session.tracerouteService
+        self.geoService = session.geoService
+    }
 
     var body: some View {
         HSplitView {
@@ -40,21 +55,21 @@ struct GeoTracerouteView: View {
 
                 // Host input
                 HStack {
-                    TextField("Host or IP", text: $targetHost)
+                    TextField("Host or IP", text: $session.targetHost)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { startTrace() }
 
                     Button(action: startTrace) {
                         Image(systemName: tracerouteService.isRunning ? "stop.fill" : "play.fill")
                     }
-                    .disabled(targetHost.isEmpty)
+                    .disabled(session.targetHost.isEmpty)
                 }
 
                 // Popular hosts (wrapping grid)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 6)], spacing: 6) {
                     ForEach(popularHosts, id: \.0) { host, icon in
                         Button {
-                            targetHost = host
+                            session.targetHost = host
                         } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: icon)
@@ -117,7 +132,7 @@ struct GeoTracerouteView: View {
         ScrollView {
             LazyVStack(spacing: 1) {
                 ForEach(geoService.geoHops) { hop in
-                    HopRow(hop: hop, isSelected: selectedHop?.id == hop.id)
+                    HopRow(hop: hop, isSelected: session.selectedHop?.id == hop.id)
                         .onTapGesture {
                             selectHop(hop)
                         }
@@ -130,7 +145,7 @@ struct GeoTracerouteView: View {
     // MARK: - Map Panel
 
     private var mapPanel: some View {
-        Map(position: $mapPosition) {
+        Map(position: $session.mapPosition) {
             // Route polyline connecting hops
             if hopsWithCoordinates.count >= 2 {
                 MapPolyline(coordinates: hopsWithCoordinates.compactMap { $0.coordinate })
@@ -140,7 +155,7 @@ struct GeoTracerouteView: View {
             // Hop markers
             ForEach(hopsWithCoordinates) { hop in
                 Annotation(hop.displayName, coordinate: hop.coordinate!) {
-                    HopMarker(hop: hop, isSelected: selectedHop?.id == hop.id)
+                    HopMarker(hop: hop, isSelected: session.selectedHop?.id == hop.id)
                         .onTapGesture {
                             selectHop(hop)
                         }
@@ -211,22 +226,23 @@ struct GeoTracerouteView: View {
     }
 
     private func startTrace() {
-        guard !targetHost.isEmpty else { return }
+        guard !session.targetHost.isEmpty else { return }
 
         if tracerouteService.isRunning {
             tracerouteService.stop()
             return
         }
 
-        selectedHop = nil
+        session.selectedHop = nil
         geoService.geoHops = []
-        tracerouteService.trace(host: targetHost)
+        tracerouteService.trace(host: session.targetHost)
 
         // Watch for traceroute completion
         Task {
             // Wait for traceroute to finish
             while tracerouteService.isRunning {
-                try await Task.sleep(nanoseconds: 100_000_000)
+                do { try await Task.sleep(nanoseconds: 100_000_000) }
+                catch { return }
             }
 
             // Then look up geolocation
@@ -238,11 +254,11 @@ struct GeoTracerouteView: View {
     }
 
     private func selectHop(_ hop: GeoTracerouteHop) {
-        selectedHop = hop
+        session.selectedHop = hop
 
         if let coordinate = hop.coordinate {
             withAnimation {
-                mapPosition = .region(MKCoordinateRegion(
+                session.mapPosition = .region(MKCoordinateRegion(
                     center: coordinate,
                     span: MKCoordinateSpan(latitudeDelta: 10, longitudeDelta: 10)
                 ))
@@ -273,7 +289,7 @@ struct GeoTracerouteView: View {
         )
 
         withAnimation {
-            mapPosition = .region(MKCoordinateRegion(center: center, span: span))
+            session.mapPosition = .region(MKCoordinateRegion(center: center, span: span))
         }
     }
 }
@@ -399,6 +415,6 @@ struct HopMarker: View {
 // MARK: - Preview
 
 #Preview {
-    GeoTracerouteView()
+    GeoTracerouteView(session: RouteMapSession())
         .frame(width: 900, height: 600)
 }

@@ -1,25 +1,37 @@
 # Changelog
 
-## 2026-07-12
+## Unreleased
+
+### v1.1.1: Layout & Screenshot Privacy
+
+#### Fixed
+- Scrolling content stays below the toolbar on Speed Test and Results.
+- Expanded Connection Info scrolls with the Speed Test page, keeping all fields reachable in smaller windows.
+
+#### Privacy
+- Public IP addresses and their location start hidden on every launch. Use **Show public IPs / Hide public IPs** in Connection Info to reveal or hide them across the panel and WAN summary.
+
 
 ### v1.1.0: Connection Info & App Shell
 
 *(Supersedes the unreleased v1.0.3 — its App Shell work ships here instead.)*
 
 #### New Features
-- **Connection Info diagnostics**: local IPv4 + IPv6 addresses (loopback/link-local filtered out), independent public IPv4/IPv6 lookups with a dual-stack badge, plus gateway, subnet, MTU, and DNS servers — all read natively via `getifaddrs` and `SCDynamicStore`, no subprocesses
+- **Connection Info diagnostics**: local IPv4 + IPv6 addresses (loopback/link-local filtered out), independent public IPv4/IPv6 lookups with a dual-stack badge, plus gateway, subnet, MTU, and DNS servers. Local details are read natively via `getifaddrs` and `SCDynamicStore`; public addresses use ipify and ipinfo.io
 - **VPN & proxy detection** shown alongside the connection details
 - **Live pre-test panel**: Connection Info is populated before any test runs
-- **Bufferbloat letter grade (A+…F)** keyed on absolute added latency under load (Waveform/DSLReports scale), complementing the existing severity label
+- **Bufferbloat letter grade (A+…F)** keyed on estimated absolute added latency under load (loaded latency derived from RPM, minus idle latency), complementing the existing severity label
 - **Automatic updates via Sparkle** — the app now checks for new versions and offers one-click updates (App menu → Check for Updates)
 
 #### Privacy
-- **Identifying network fields never leave the app**: IP addresses, DNS, gateway, SSID/BSSID, and proxy details are excluded at the serialization layer, so they appear in no export format and are not persisted to on-disk history; live in-app display is unaffected
+- **Connection metadata filtering**: local IP addresses, DNS servers, gateway, SSID/BSSID, and proxy details are excluded from serialized connection metadata and speed-test exports; live in-app display is unaffected. Diagnostic histories and shares intentionally retain target hosts, traceroute hop hostnames/IPs, and DNS answers. Public-IP/geographic lookups contact ipify and ipinfo.io; speed tests contact their providers, and Sparkle uses GitHub for its feed and downloads.
 
 #### UI
 - **App Shell Standard adopted**: dark theme, hidden title bar, HSplitView with position autosave, FCP-style toolbar buttons
 - Segmented pickers replaced at four sites (fixes white-on-white controls in dark mode)
 - History toolbar icons and light-mode share cards
+- Section title and speed-unit controls in the toolbar; speed units persist across launches
+- Last Parallel/Sequential Speed Test mode and Connection Info expansion state persist across launches
 
 ---
 

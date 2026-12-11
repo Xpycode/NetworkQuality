@@ -1,0 +1,35 @@
+{
+  "windowTitle": "NetworkQuality Help",
+  "topics": [
+    {
+      "id": "getting-started",
+      "title": "Getting Started",
+      "markdownFile": "help-getting-started.md",
+      "group": "Basics"
+    },
+    {
+      "id": "results",
+      "title": "Results and History",
+      "markdownFile": "help-results.md",
+      "group": "Basics"
+    },
+    {
+      "id": "tools",
+      "title": "Network Tools",
+      "markdownFile": "help-tools.md",
+      "group": "Tools"
+    },
+    {
+      "id": "shortcuts",
+      "title": "Keyboard Shortcuts",
+      "markdownFile": "help-shortcuts.md",
+      "group": "Reference"
+    },
+    {
+      "id": "privacy",
+      "title": "Privacy and Support",
+      "markdownFile": "help-privacy.md",
+      "group": "Reference"
+    }
+  ]
+}

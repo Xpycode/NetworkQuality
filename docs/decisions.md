@@ -20,6 +20,30 @@ This file tracks the WHY behind technical and design decisions.
 
 ## Decisions
 
+### 2026-12-11 — Session-only public-IP reveal and v1.1.1 update target
+
+**Context:** User screenshots exposed public addresses and showed toolbar overlap/Connection Info cutoff. User accepted the layout fixes and requested default-hidden addresses for sharing screenshots, then a real update from the preserved 1.1.0 build.
+
+**Options Considered:** Persist show/hide preference or reset every launch; mask only explicit Public IP fields or also globally routable Local IPv6. Test with an artificial lower build or the real signed 1.1.0 baseline.
+
+**Decision:** Reset a shared in-memory visibility flag on launch. A native Show/Hide button controls WAN summary, public IPv4/IPv6/location and global Local IPv6; ULA addresses remain visible. Release target is 1.1.1 (1110), preserving signed 1.1.0 (1100) for the actual Sparkle test.
+
+**Rationale:** Relaunch should never silently retain a prior reveal. An interface's global IPv6 is still public, even when labeled local. Testing the unchanged baseline and exact signed target exercises the real delivery/install chain without misleading version substitutions.
+
+**Consequences:** Screenshot masking is limited to Connection Info and the WAN summary; other diagnostic targets/local details remain visible as documented. A helper-only feed override verified 1100→1110 without public publication or modifying either app signature. Manual release gates stay open.
+
+### 2026-12-11 — Fixed navigation width and window-owned Route Map session
+
+**Context:** Changing sections reset the resizable sidebar and discarded the Route Map target/results. After the navigation fixes passed, the user confirmed all labels fit at 180 pt and requested fixing the sidebar there.
+
+**Options Considered:** Retain a corrected resizable split with autosave; or use a fixed sidebar and give remaining space to content. Keep route state local to its section; or retain it in the main window.
+
+**Decision:** Use an outer HStack with a 180 pt sidebar and Divider, preserving the Route Map's internal resizable split. ContentView owns RouteMapSession so target, services, selected hop and camera survive section changes.
+
+**Rationale:** The demonstrated width fits every current label and avoids unnecessary empty navigation space. Window ownership matches the lifetime of an in-progress or completed route.
+
+**Consequences:** Sidebar dragging is intentionally removed; future labels/localization may require reviewing width. Route state is retained within the window session and is not newly persisted to disk. Atlas verification and user acceptance passed.
+
 ### 2026-04-14 — Lazy network-interface loading via `.task` on SettingsView
 
 **Context:** Cold launch on M4 Pro MacBook Pro took 3–5 seconds — unusually slow for a lightweight SwiftUI app. Traced to `NetworkQualityViewModel.init()` calling a synchronous `getAvailableInterfaces()` that wrapped async work behind `DispatchSemaphore.wait(timeout: 5)`. The spawned `Task` inherited `@MainActor` isolation, couldn't make progress while the main thread was blocked by the semaphore, and the wait always hit its 5-second timeout before returning the fallback interface list. Classic MainActor self-deadlock.

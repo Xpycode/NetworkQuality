@@ -353,6 +353,7 @@ class ShareService {
 
         guard let image = cardView.renderAsImage() else {
             shareLogger.error("Failed to render result card image for saving")
+            ExportFailurePresenter.preparationFailed { self.saveResultCard(result: result) }
             return
         }
 
@@ -364,7 +365,7 @@ class ShareService {
 
         savePanel.begin { response in
             if response == .OK, let url = savePanel.url {
-                self.saveImage(image, to: url)
+                self.saveImage(image, to: url) { self.saveResultCard(result: result) }
             }
         }
     }
@@ -383,19 +384,16 @@ class ShareService {
         return true
     }
 
-    private func saveImage(_ image: NSImage, to url: URL) {
+    private func saveImage(_ image: NSImage, to url: URL, retry: @escaping () -> Void) {
         guard let tiffData = image.tiffRepresentation,
               let bitmapRep = NSBitmapImageRep(data: tiffData),
               let pngData = bitmapRep.representation(using: .png, properties: [:]) else {
             shareLogger.error("Failed to convert image to PNG format")
+            ExportFailurePresenter.preparationFailed(retry: retry)
             return
         }
 
-        do {
-            try pngData.write(to: url)
-        } catch {
-            shareLogger.error("Failed to save image: \(error.localizedDescription)")
-        }
+        ExportFailurePresenter.save(pngData, to: url, retry: retry)
     }
 
     private func formattedDateForFilename() -> String {

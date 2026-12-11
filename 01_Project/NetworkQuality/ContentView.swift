@@ -5,6 +5,7 @@ import Network
 struct ContentView: View {
     @StateObject private var viewModel = NetworkQualityViewModel()
     @StateObject private var historyManager = HistoryManager()
+    @StateObject private var routeMapSession = RouteMapSession()
     @State private var selectedTab = 0
     @State private var showSettings = false
     @State private var showExportSheet = false
@@ -29,7 +30,7 @@ struct ContentView: View {
     }
 
     var body: some View {
-        HSplitView {
+        HStack(spacing: 0) {
             List(selection: $selectedTab) {
                 Section("Test") {
                     Label("Speed Test", systemImage: "speedometer")
@@ -63,10 +64,13 @@ struct ContentView: View {
                 }
             }
             .listStyle(.sidebar)
-            .frame(minWidth: 180, idealWidth: 220, maxWidth: 320)
+            .frame(width: 180)
 
-            // Main content
-            Group {
+            Divider()
+
+            // Keep one stable detail pane when the selected section changes,
+            // including sections that contain their own split view.
+            ZStack {
                 switch selectedTab {
                 case 0:
                     SpeedTestView(viewModel: viewModel, selectedTab: $selectedTab)
@@ -88,7 +92,7 @@ struct ContentView: View {
                 case 5:
                     MultiServerTestView(historyManager: historyManager)
                 case 6:
-                    GeoTracerouteView()
+                    GeoTracerouteView(session: routeMapSession)
                 case 7:
                     MultiServerHistoryView(historyManager: historyManager)
                 case 8:
@@ -104,8 +108,9 @@ struct ContentView: View {
                 }
             }
             .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
+            // Scroll content must stop at the detail pane, below the toolbar.
+            .clipped()
         }
-        .autosaveSplitView(named: "NetworkQualityMainSplit")
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(sectionTitle)
@@ -143,6 +148,7 @@ struct ContentView: View {
 
                 // AppStorage restores the last selected unit on every launch.
                 ToolbarSpeedUnitSelector(selection: $speedUnitRaw)
+                    .padding(.trailing, 8)
             }
             .compactToolbarBackground()
         }
@@ -153,6 +159,16 @@ struct ContentView: View {
             Divider()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .runSpeedTest)) { _ in
+            selectedTab = 0
+            Task { await viewModel.runTest() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .cancelSpeedTest)) { _ in
+            viewModel.cancelTest()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .clearHistory)) { _ in
+            viewModel.clearHistory()
         }
         .sheet(isPresented: $showExportSheet) {
             ExportSheet(viewModel: viewModel)
@@ -174,6 +190,7 @@ struct SpeedTestView: View {
     @AppStorage("showLiveConnectionInfo") private var showConnectionInfo = false
     @StateObject private var connection = LiveConnectionModel()
     @ObservedObject private var geoIPService = GeoIPService.shared
+    @ObservedObject private var publicIPVisibility = PublicIPVisibility.shared
 
     private var speedUnit: SpeedUnit {
         SpeedUnit(rawValue: speedUnitRaw) ?? .mbps
@@ -184,161 +201,165 @@ struct SpeedTestView: View {
         guard let md = connection.metadata else { return "Connection Info" }
         var parts = [md.connectionType.rawValue]
         if let ip = md.localIPAddress { parts.append("LAN \(ip)") }
-        if let publicIP = geoIPService.publicIP?.ip { parts.append("WAN \(publicIP)") }
+        if let publicIP = geoIPService.publicIP?.ip {
+            parts.append(publicIPVisibility.isRevealed ? "WAN \(publicIP)" : "WAN Hidden")
+        }
         if md.vpnActive == true { parts.append(md.vpnName ?? "VPN") }
         return parts.joined(separator: " · ")
     }
 
     var body: some View {
-        VStack(spacing: 16) {
-            // Test mode picker at top
-            HStack(spacing: 4) {
-                Button("Parallel") {
-                    viewModel.testConfiguration.mode = .parallel
-                }
-                .buttonStyle(FCPToolbarButtonStyle(isOn: viewModel.testConfiguration.mode == .parallel))
-
-                Button("Sequential") {
-                    viewModel.testConfiguration.mode = .sequential
-                }
-                .buttonStyle(FCPToolbarButtonStyle(isOn: viewModel.testConfiguration.mode == .sequential))
-            }
-            .disabled(viewModel.isRunning)
-            .padding(.top, 12)
-
-            // Start/Stop button
-            Button(action: {
-                if viewModel.isRunning {
-                    viewModel.cancelTest()
-                } else {
-                    Task {
-                        await viewModel.runTest()
-                    }
-                }
-            }) {
-                ZStack {
-                    Circle()
-                        .fill(viewModel.isRunning ? Color.red.opacity(0.1) : Color.accentColor.opacity(0.1))
-                        .frame(width: 50, height: 50)
-
-                    if viewModel.isRunning {
-                        Circle()
-                            .stroke(Color.gray.opacity(0.2), lineWidth: 3)
-                            .frame(width: 44, height: 44)
-
-                        // Use TimelineView for smooth continuous animation
-                        TimelineView(.animation) { timeline in
-                            let seconds = timeline.date.timeIntervalSinceReferenceDate
-                            Circle()
-                                .trim(from: 0, to: 0.3)
-                                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                                .frame(width: 44, height: 44)
-                                .rotationEffect(.degrees(seconds * 90))
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 16) {
+                    // Test mode picker at top
+                    HStack(spacing: 4) {
+                        Button("Parallel") {
+                            viewModel.testConfiguration.mode = .parallel
                         }
+                        .buttonStyle(FCPToolbarButtonStyle(isOn: viewModel.testConfiguration.mode == .parallel))
 
-                        Text(String(format: "%.0fs", viewModel.service.elapsedTime))
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    } else {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 18))
-                            .foregroundStyle(Color.accentColor)
+                        Button("Sequential") {
+                            viewModel.testConfiguration.mode = .sequential
+                        }
+                        .buttonStyle(FCPToolbarButtonStyle(isOn: viewModel.testConfiguration.mode == .sequential))
                     }
-                }
-            }
-            .buttonStyle(.plain)
+                    .disabled(viewModel.isRunning)
+                    .padding(.top, 12)
 
-            // Speed gauges
-            HStack(spacing: 50) {
-                SpeedGaugeView(
-                    title: "Download",
-                    speed: viewModel.isRunning ?
-                        viewModel.currentDownloadSpeed :
-                        (viewModel.currentResult?.downloadSpeedMbps ?? 0),
-                    maxSpeed: max(viewModel.maxDownloadSpeed, 1000),
-                    color: .blue,
-                    icon: "arrow.down.circle.fill",
-                    speedUnit: speedUnit,
-                    showTitle: false,
-                    size: 130
-                )
+                    // Start/Stop button
+                    Button(action: {
+                        if viewModel.isRunning {
+                            viewModel.cancelTest()
+                        } else {
+                            Task {
+                                await viewModel.runTest()
+                            }
+                        }
+                    }) {
+                        ZStack {
+                            Circle()
+                                .fill(viewModel.isRunning ? Color.red.opacity(0.1) : Color.accentColor.opacity(0.1))
+                                .frame(width: 50, height: 50)
 
-                SpeedGaugeView(
-                    title: "Upload",
-                    speed: viewModel.isRunning ?
-                        viewModel.currentUploadSpeed :
-                        (viewModel.currentResult?.uploadSpeedMbps ?? 0),
-                    maxSpeed: max(viewModel.maxUploadSpeed, 1000),
-                    color: .green,
-                    icon: "arrow.up.circle.fill",
-                    speedUnit: speedUnit,
-                    showTitle: false,
-                    size: 130
-                )
-            }
+                            if viewModel.isRunning {
+                                Circle()
+                                    .stroke(Color.gray.opacity(0.2), lineWidth: 3)
+                                    .frame(width: 44, height: 44)
 
-            Spacer()
+                                // Use TimelineView for smooth continuous animation
+                                TimelineView(.animation) { timeline in
+                                    let seconds = timeline.date.timeIntervalSinceReferenceDate
+                                    Circle()
+                                        .trim(from: 0, to: 0.3)
+                                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                        .frame(width: 44, height: 44)
+                                        .rotationEffect(.degrees(seconds * 90))
+                                }
 
-            // Stats row
-            if let result = viewModel.currentResult, !viewModel.isRunning {
-                HStack(spacing: 20) {
-                    StatPill(
-                        icon: "clock",
-                        label: "Latency",
-                        value: result.baseRtt.map { String(format: "%.0f ms", $0) } ?? "N/A",
-                        color: .orange
-                    )
-                    StatPill(
-                        icon: "gauge.with.dots.needle.67percent",
-                        label: "RPM",
-                        value: result.responsivenessValue.map { "\($0)" } ?? "N/A",
-                        color: .purple
-                    )
-                    if let rtt = result.baseRtt, let rpm = result.responsivenessValue, rpm > 0 {
-                        let grade = BufferbloatVisualization.BufferbloatGrade.grade(idleLatencyMs: rtt, rpm: rpm)
-                        StatPill(
-                            icon: "waveform.path.ecg",
-                            label: "Bufferbloat",
-                            value: grade.rawValue,
-                            color: grade.color
+                                Text(String(format: "%.0fs", viewModel.service.elapsedTime))
+                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            } else {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    // Speed gauges
+                    HStack(spacing: 50) {
+                        SpeedGaugeView(
+                            title: "Download",
+                            speed: viewModel.isRunning ?
+                                viewModel.currentDownloadSpeed :
+                                (viewModel.currentResult?.downloadSpeedMbps ?? 0),
+                            maxSpeed: max(viewModel.maxDownloadSpeed, 1000),
+                            color: .blue,
+                            icon: "arrow.down.circle.fill",
+                            speedUnit: speedUnit,
+                            showTitle: false,
+                            size: 130
+                        )
+
+                        SpeedGaugeView(
+                            title: "Upload",
+                            speed: viewModel.isRunning ?
+                                viewModel.currentUploadSpeed :
+                                (viewModel.currentResult?.uploadSpeedMbps ?? 0),
+                            maxSpeed: max(viewModel.maxUploadSpeed, 1000),
+                            color: .green,
+                            icon: "arrow.up.circle.fill",
+                            speedUnit: speedUnit,
+                            showTitle: false,
+                            size: 130
                         )
                     }
-                }
 
-                // Insight summary with link to details
-                Button {
-                    selectedTab = 1
-                } label: {
-                    HStack {
-                        CompactInsightSummary(result: result)
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    Spacer()
+
+                    // Stats row
+                    if let result = viewModel.currentResult, !viewModel.isRunning {
+                        HStack(spacing: 20) {
+                            StatPill(
+                                icon: "clock",
+                                label: "Latency",
+                                value: result.baseRtt.map { String(format: "%.0f ms", $0) } ?? "N/A",
+                                color: .orange
+                            )
+                            StatPill(
+                                icon: "gauge.with.dots.needle.67percent",
+                                label: "RPM",
+                                value: result.responsivenessValue.map { "\($0)" } ?? "N/A",
+                                color: .purple
+                            )
+                            if let rtt = result.baseRtt, let rpm = result.responsivenessValue, rpm > 0 {
+                                let grade = BufferbloatVisualization.BufferbloatGrade.grade(idleLatencyMs: rtt, rpm: rpm)
+                                StatPill(
+                                    icon: "waveform.path.ecg",
+                                    label: "Bufferbloat",
+                                    value: grade.rawValue,
+                                    color: grade.color
+                                )
+                            }
+                        }
+
+                        // Insight summary with link to details
+                        Button {
+                            selectedTab = 1
+                        } label: {
+                            HStack {
+                                CompactInsightSummary(result: result)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 16)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .help("View detailed insights and bufferbloat analysis")
                     }
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .help("View detailed insights and bufferbloat analysis")
-            }
 
-            Spacer()
+                    Spacer()
 
-            // Live connection info — populated on launch, before any test runs
-            DisclosureGroup(isExpanded: $showConnectionInfo) {
-                if let md = connection.metadata {
-                    ScrollView {
-                        NetworkMetadataSection(metadata: md)
+                    // Live connection info — populated on launch, before any test runs
+                    DisclosureGroup(isExpanded: $showConnectionInfo) {
+                        if let md = connection.metadata {
+                            NetworkMetadataSection(metadata: md)
+                                .padding(.top, 4)
+                        }
+                    } label: {
+                        Label(connectionSummary, systemImage: connection.metadata?.connectionType.icon ?? "network")
+                            .font(.subheadline)
+                            .lineLimit(1)
                     }
-                    .frame(maxHeight: 340)
-                    .padding(.top, 4)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
                 }
-            } label: {
-                Label(connectionSummary, systemImage: connection.metadata?.connectionType.icon ?? "network")
-                    .font(.subheadline)
-                    .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
         }
         .animation(.easeInOut(duration: 0.3), value: viewModel.currentResult?.id)
         .onAppear {
@@ -538,10 +559,66 @@ struct HistoryDetailSheet: View {
     }
 }
 
+/// Deliberately session-only: revealing an address must never persist across launches.
+@MainActor
+private final class PublicIPVisibility: ObservableObject {
+    static let shared = PublicIPVisibility()
+    @Published var isRevealed = false
+
+    func localIPv6Display(_ address: String) -> String {
+        // A local interface's IPv6 can be globally routable. Only ULA (fc00::/7)
+        // is private; conceal other/unknown forms until explicitly revealed.
+        let isPrivate: Bool
+        if let parsed = IPv6Address(address) {
+            isPrivate = (parsed.rawValue[0] & 0xfe) == 0xfc
+        } else {
+            isPrivate = false
+        }
+        return isRevealed || isPrivate ? address : "Hidden"
+    }
+}
+
+private struct PublicIPVisibilityButton: NSViewRepresentable {
+    @Binding var isRevealed: Bool
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(title: "", target: context.coordinator, action: #selector(Coordinator.toggleVisibility))
+        button.bezelStyle = .rounded
+        button.controlSize = .small
+        button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        context.coordinator.isRevealed = $isRevealed
+        button.title = isRevealed ? "Hide public IPs" : "Show public IPs"
+        button.toolTip = "Show or hide public IP addresses and their location throughout Connection Info. Hidden again when the app launches."
+        button.invalidateIntrinsicContentSize()
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(isRevealed: $isRevealed)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var isRevealed: Binding<Bool>
+
+        init(isRevealed: Binding<Bool>) {
+            self.isRevealed = isRevealed
+        }
+
+        @objc func toggleVisibility() {
+            isRevealed.wrappedValue.toggle()
+        }
+    }
+}
+
 struct NetworkMetadataSection: View {
     let metadata: NetworkMetadata
     @ObservedObject private var locationManager = LocationPermissionManager.shared
     @ObservedObject private var geoIPService = GeoIPService.shared
+    @ObservedObject private var publicIPVisibility = PublicIPVisibility.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -552,6 +629,8 @@ struct NetworkMetadataSection: View {
                 Text("Connection Info")
                     .font(.headline)
                 Spacer()
+                PublicIPVisibilityButton(isRevealed: $publicIPVisibility.isRevealed)
+                    .fixedSize()
                 if geoIPService.dualStackStatus != .unknown {
                     DualStackBadge(status: geoIPService.dualStackStatus)
                 }
@@ -572,8 +651,8 @@ struct NetworkMetadataSection: View {
                 if let ip = metadata.localIPAddress {
                     MetadataItem(label: "Local IPv4", value: ip)
                 }
-                if let ipv6 = metadata.localIPv6Address {
-                    MetadataItem(label: "Local IPv6", value: ipv6)
+                if let ipv6 = metadata.localIPv6Address, !ipv6.isEmpty {
+                    MetadataItem(label: "Local IPv6", value: publicIPVisibility.localIPv6Display(ipv6))
                 }
 
                 // LAN routing details
@@ -621,6 +700,8 @@ struct NetworkMetadataSection: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                } else if geoIPService.publicIP != nil, !publicIPVisibility.isRevealed {
+                    MetadataItem(label: "Public IP", value: "Hidden")
                 } else if let publicIP = geoIPService.publicIP {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Public IP")
@@ -643,10 +724,10 @@ struct NetworkMetadataSection: View {
                 // Surface whichever public stack the geo lookup above didn't show,
                 // so dual-stack connections display both addresses.
                 if let v6 = geoIPService.publicIPv6, v6 != geoIPService.publicIP?.ip {
-                    MetadataItem(label: "Public IPv6", value: v6)
+                    MetadataItem(label: "Public IPv6", value: publicIPVisibility.isRevealed ? v6 : "Hidden")
                 }
                 if let v4 = geoIPService.publicIPv4, v4 != geoIPService.publicIP?.ip {
-                    MetadataItem(label: "Public IPv4", value: v4)
+                    MetadataItem(label: "Public IPv4", value: publicIPVisibility.isRevealed ? v4 : "Hidden")
                 }
 
                 // WiFi-specific info
@@ -1147,23 +1228,40 @@ struct ExportSheet: View {
 
     private func copyToClipboard() {
         let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
+        let copied: Bool
 
         switch selectedOption {
         case .image:
-            if let image = cardImage {
-                pasteboard.writeObjects([image])
+            let image = cardImage ?? currentResult.flatMap { ShareableResultCardView(result: $0).renderAsImage() }
+            guard let image else {
+                ExportFailurePresenter.preparationFailed { copyToClipboard() }
+                return
             }
+            pasteboard.clearContents()
+            copied = pasteboard.writeObjects([image])
         case .csv:
-            pasteboard.setString(exportCSV(), forType: .string)
+            pasteboard.clearContents()
+            copied = pasteboard.setString(exportCSV(), forType: .string)
         case .json:
-            pasteboard.setString(exportJSON(), forType: .string)
+            do {
+                let data = try exportJSONData()
+                pasteboard.clearContents()
+                copied = pasteboard.setString(String(decoding: data, as: UTF8.self), forType: .string)
+            } catch {
+                ExportFailurePresenter.preparationFailed { copyToClipboard() }
+                return
+            }
         case .text:
-            pasteboard.setString(textSummary, forType: .string)
+            pasteboard.clearContents()
+            copied = pasteboard.setString(textSummary, forType: .string)
         case .pdf:
             return
         }
 
+        guard copied else {
+            ExportFailurePresenter.preparationFailed { copyToClipboard() }
+            return
+        }
         copiedFeedback = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             copiedFeedback = false
@@ -1186,6 +1284,13 @@ struct ExportSheet: View {
         return viewModel.exportResultsJSON()
     }
 
+    private func exportJSONData() throws -> Data {
+        if specificResult != nil, let result = currentResult {
+            return try viewModel.exportSingleResultJSONData(result)
+        }
+        return try viewModel.exportResultsJSONData()
+    }
+
     private func saveToFile() {
         switch selectedOption {
         case .image:
@@ -1206,14 +1311,19 @@ struct ExportSheet: View {
             panel.nameFieldStringValue = "network-quality.\(selectedOption.fileExtension)"
 
             if panel.runModal() == .OK, let url = panel.url {
-                let content: String
-                switch selectedOption {
-                case .csv: content = exportCSV()
-                case .json: content = exportJSON()
-                case .text: content = textSummary
-                default: return
+                let data: Data
+                do {
+                    switch selectedOption {
+                    case .csv: data = Data(exportCSV().utf8)
+                    case .json: data = try exportJSONData()
+                    case .text: data = Data(textSummary.utf8)
+                    default: return
+                    }
+                } catch {
+                    ExportFailurePresenter.preparationFailed { saveToFile() }
+                    return
                 }
-                try? content.write(to: url, atomically: true, encoding: .utf8)
+                ExportFailurePresenter.save(data, to: url) { saveToFile() }
             }
         }
     }

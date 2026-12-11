@@ -31,6 +31,7 @@ class PDFReportService {
     /// Save PDF to file with save dialog
     func saveReport(for result: NetworkQualityResult, history: [NetworkQualityResult] = []) {
         guard let pdfData = generateReport(for: result, history: history.isEmpty ? [result] : history) else {
+            ExportFailurePresenter.preparationFailed { self.saveReport(for: result, history: history) }
             return
         }
 
@@ -42,7 +43,7 @@ class PDFReportService {
 
         savePanel.begin { response in
             if response == .OK, let url = savePanel.url {
-                try? pdfData.write(to: url)
+                ExportFailurePresenter.save(pdfData, to: url) { self.saveReport(for: result, history: history) }
             }
         }
     }

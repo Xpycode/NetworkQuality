@@ -38,7 +38,11 @@ APP/
 *.app/
 
 # Design assets (kept out of source git)
-02_Design/
+02_Design/*
+!02_Design/NetworkQuality.icon/
 
 # Execution planning (ephemeral)
 PLAN.md
+
+# Application dependency lockfile is required for reproducible release builds.
+!01_Project/NetworkQuality.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved

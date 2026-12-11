@@ -63,6 +63,7 @@ class NetworkQualityViewModel: ObservableObject {
     }
 
     func runTest() async {
+        guard !isRunning else { return }
         errorMessage = nil
         showError = false
 
@@ -92,6 +93,7 @@ class NetworkQualityViewModel: ObservableObject {
     }
 
     func cancelTest() {
+        guard isRunning else { return }
         service.cancelTest()
     }
 
@@ -102,10 +104,11 @@ class NetworkQualityViewModel: ObservableObject {
     }
 
     func exportResultsJSON() -> String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? exportResultsJSONData() else { return "JSON export unavailable. Try again." }
+        return String(decoding: data, as: UTF8.self)
+    }
 
+    func exportResultsJSONData() throws -> Data {
         let exportData: [[String: Any]] = results.map { result in
             var dict: [String: Any] = [
                 "timestamp": ISO8601DateFormatter().string(from: result.timestamp),
@@ -124,15 +127,19 @@ class NetworkQualityViewModel: ObservableObject {
             return dict
         }
 
-        if let jsonData = try? JSONSerialization.data(withJSONObject: exportData, options: .prettyPrinted),
-           let jsonString = String(data: jsonData, encoding: .utf8) {
-            return jsonString
+        // Foundation can raise an Objective-C exception for non-finite numbers.
+        // Validate first so export failure remains a recoverable Swift error.
+        guard JSONSerialization.isValidJSONObject(exportData) else {
+            throw EncodingError.invalidValue(exportData, .init(codingPath: [], debugDescription: "Invalid export values"))
         }
-
-        return "[]"
+        return try JSONSerialization.data(withJSONObject: exportData, options: .prettyPrinted)
     }
 
     func exportResultsCSV() -> String {
+        exportCSV(results: results)
+    }
+
+    private func exportCSV(results: [NetworkQualityResult]) -> String {
         var csv = "Timestamp,Download (Mbps),Upload (Mbps),Responsiveness (RPM),Latency (ms),Interface,Connection Type,WiFi Band,WiFi Channel,Signal Quality,Signal (dBm),Link Speed (Mbps)\n"
 
         let dateFormatter = DateFormatter()
@@ -193,45 +200,19 @@ class NetworkQualityViewModel: ObservableObject {
     }
 
     func exportSingleResultCSV(_ result: NetworkQualityResult) -> String {
-        var csv = "Timestamp,Download (Mbps),Upload (Mbps),Responsiveness (RPM),Latency (ms),Interface,Connection Type,WiFi Band,WiFi Channel,Signal Quality,Signal (dBm),Link Speed (Mbps)\n"
-
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-
-        var row: [String] = []
-        row.append(escapeCSV(dateFormatter.string(from: result.timestamp)))
-        row.append(String(format: "%.2f", result.downloadSpeedMbps))
-        row.append(String(format: "%.2f", result.uploadSpeedMbps))
-        row.append(result.responsivenessValue.map { "\($0)" } ?? "")
-        row.append(result.baseRtt.map { String(format: "%.1f", $0) } ?? "")
-        row.append(escapeCSV(result.interfaceName ?? ""))
-
-        if let metadata = result.networkMetadata {
-            row.append(escapeCSV(metadata.connectionType.rawValue))
-            row.append(escapeCSV(metadata.wifiSSID ?? ""))
-            row.append(escapeCSV(metadata.wifiBand?.rawValue ?? ""))
-            row.append(metadata.wifiChannel.map { "\($0)" } ?? "")
-            row.append(escapeCSV(metadata.signalQuality ?? ""))
-            row.append(metadata.wifiRSSI.map { "\($0)" } ?? "")
-            row.append(metadata.wifiTxRate.map { String(format: "%.0f", $0) } ?? "")
-        } else {
-            row.append(contentsOf: ["", "", "", "", "", "", ""])
-        }
-
-        csv += row.joined(separator: ",") + "\n"
-        return csv
+        exportCSV(results: [result])
     }
 
     func exportSingleResultJSON(_ result: NetworkQualityResult) -> String {
+        guard let data = try? exportSingleResultJSONData(result) else { return "JSON export unavailable. Try again." }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    func exportSingleResultJSONData(_ result: NetworkQualityResult) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-
-        if let data = try? encoder.encode(result),
-           let json = String(data: data, encoding: .utf8) {
-            return json
-        }
-        return "{}"
+        return try encoder.encode(result)
     }
 
     var averageDownloadSpeed: Double {

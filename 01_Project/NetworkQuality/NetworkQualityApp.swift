@@ -1,10 +1,36 @@
 import SwiftUI
+import AppCitizenshipKit
+import HelpMenu
 
 @main
 struct NetworkQualityApp: App {
     @State private var themeManager = ThemeManager.shared
 
     private let updateController = UpdateController()
+
+    // The shared website roster includes this app for feedback and tip personalization.
+    private let citizenship = CitizenshipConfig(
+        appID: "networkquality",
+        appName: "NetworkQuality",
+        accent: .blue,
+        websiteURL: URL(string: "https://apps.lucesumbrarum.com/apps/networkquality.html"),
+        privacyURL: URL(string: "https://apps.lucesumbrarum.com/privacy.html")
+    )
+
+    private let helpContent: HelpContent = {
+        do {
+            return try HelpContent(manifest: "help-manifest", in: .main)
+        } catch {
+            return HelpContent(topics: [HelpTopic(
+                id: "help-unavailable", title: "Help Unavailable",
+                markdown: "NetworkQuality Help could not be loaded. Reinstall the app or visit https://github.com/Xpycode/NetworkQuality for documentation."
+            )], windowTitle: "NetworkQuality Help")
+        }
+    }()
+
+    init() {
+        DiagnosticLog.record(.applicationStarted)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +45,9 @@ struct NetworkQualityApp: App {
         .windowToolbarStyle(.unified(showsTitle: false))
         .windowResizability(.contentMinSize)
         .commands {
+            HelpMenuCommands(content: helpContent, appName: "NetworkQuality")
+            CitizenshipCommands(citizenship)
+
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates...") {
                     updateController.checkForUpdates()

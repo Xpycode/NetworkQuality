@@ -42,6 +42,17 @@
 		A11111110000000000000036 /* View+SplitViewAutosave.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000036 /* View+SplitViewAutosave.swift */; };
 		A11111110000000000000037 /* UpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000037 /* UpdateController.swift */; };
 		A11111110000000000000038 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A18000000000000000000002 /* Sparkle */; };
+		6B09A1EC86C12B4624D44878 /* DiagnosticLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D35F64B7FF3B4AD66C9AD7E0; };
+		A0CC30B09412AEF329900C52 /* ExportFailurePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 751DDB25B58B7F82BFEF7295; };
+		CE116B4EC8E0EE2C7C6AAB18 /* NetworkQuality.icon in Resources */ = {isa = PBXBuildFile; fileRef = 66149BA9684C3FB7BED663D1; };
+		CE4C398B8C4F63672CDE6897 /* help-shortcuts.md in Resources */ = {isa = PBXBuildFile; fileRef = DCF5F0E8BA416F884CFC4E51; };
+		DB1D83270AE0444C549A4CD8 /* help-manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 1430632BA745CE841F025C1C; };
+		C71F1D9565D460ADA3A50D1B /* help-tools.md in Resources */ = {isa = PBXBuildFile; fileRef = 96F65FFD6DB7C7F607D11518; };
+		7D8AF338FF569F1F8D36B0C0 /* help-getting-started.md in Resources */ = {isa = PBXBuildFile; fileRef = 28F43AFA70C76653F5177D12; };
+		F295A254DD8A2F9A2C39D1DF /* help-results.md in Resources */ = {isa = PBXBuildFile; fileRef = 77B2E405658FE129558AA283; };
+		D1E238221DD025403A61924C /* help-privacy.md in Resources */ = {isa = PBXBuildFile; fileRef = 7D06B4E4C402A6CEA551089F; };
+		92D103CCB0CB6FFB917B8722 /* AppCitizenshipKit in Frameworks */ = {isa = PBXBuildFile; productRef = 74F5FAE23BEC21EBD8F1703D; };
+		4C61EFE231E6B1F9F2760B5F /* HelpMenu in Frameworks */ = {isa = PBXBuildFile; productRef = EC11A9D8B191F693019B861C; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -82,6 +93,15 @@
 		A10000000000000000000035 /* ToolbarControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarControls.swift; sourceTree = "<group>"; };
 		A10000000000000000000036 /* View+SplitViewAutosave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "View+SplitViewAutosave.swift"; sourceTree = "<group>"; };
 		A10000000000000000000037 /* UpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateController.swift; sourceTree = "<group>"; };
+		D35F64B7FF3B4AD66C9AD7E0 /* DiagnosticLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NetworkQuality/Services/DiagnosticLog.swift"; sourceTree = SOURCE_ROOT; };
+		751DDB25B58B7F82BFEF7295 /* ExportFailurePresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NetworkQuality/Services/ExportFailurePresenter.swift"; sourceTree = SOURCE_ROOT; };
+		66149BA9684C3FB7BED663D1 /* NetworkQuality.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = "../02_Design/NetworkQuality.icon"; sourceTree = SOURCE_ROOT; };
+		DCF5F0E8BA416F884CFC4E51 /* help-shortcuts.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "NetworkQuality/Help/help-shortcuts.md"; sourceTree = SOURCE_ROOT; };
+		1430632BA745CE841F025C1C /* help-manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "NetworkQuality/Help/help-manifest.json"; sourceTree = SOURCE_ROOT; };
+		96F65FFD6DB7C7F607D11518 /* help-tools.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "NetworkQuality/Help/help-tools.md"; sourceTree = SOURCE_ROOT; };
+		28F43AFA70C76653F5177D12 /* help-getting-started.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "NetworkQuality/Help/help-getting-started.md"; sourceTree = SOURCE_ROOT; };
+		77B2E405658FE129558AA283 /* help-results.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "NetworkQuality/Help/help-results.md"; sourceTree = SOURCE_ROOT; };
+		7D06B4E4C402A6CEA551089F /* help-privacy.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "NetworkQuality/Help/help-privacy.md"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +109,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4C61EFE231E6B1F9F2760B5F /* HelpMenu */,
+				92D103CCB0CB6FFB917B8722 /* AppCitizenshipKit */,
 				A11111110000000000000038 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -99,6 +121,15 @@
 		A13000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
+				7D06B4E4C402A6CEA551089F /* help-privacy.md */,
+				77B2E405658FE129558AA283 /* help-results.md */,
+				28F43AFA70C76653F5177D12 /* help-getting-started.md */,
+				96F65FFD6DB7C7F607D11518 /* help-tools.md */,
+				1430632BA745CE841F025C1C /* help-manifest.json */,
+				DCF5F0E8BA416F884CFC4E51 /* help-shortcuts.md */,
+				66149BA9684C3FB7BED663D1 /* NetworkQuality.icon */,
+				751DDB25B58B7F82BFEF7295 /* ExportFailurePresenter.swift */,
+				D35F64B7FF3B4AD66C9AD7E0 /* DiagnosticLog.swift */,
 				A13000000000000000000002 /* NetworkQuality */,
 				A13000000000000000000006 /* Products */,
 			);
@@ -212,6 +243,8 @@
 			);
 			name = NetworkQuality;
 			packageProductDependencies = (
+				EC11A9D8B191F693019B861C /* HelpMenu */,
+				74F5FAE23BEC21EBD8F1703D /* AppCitizenshipKit */,
 				A18000000000000000000002 /* Sparkle */,
 			);
 			productName = NetworkQuality;
@@ -243,6 +276,8 @@
 			);
 			mainGroup = A13000000000000000000001;
 			packageReferences = (
+				EF595EDA1A8D499D2DC01ACD /* HelpMenu */,
+				F71D31D1AA3AF582F015DC3E /* AppCitizenshipKit */,
 				A18000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			productRefGroup = A13000000000000000000006 /* Products */;
@@ -259,6 +294,13 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D1E238221DD025403A61924C /* help-privacy.md in Resources */,
+				F295A254DD8A2F9A2C39D1DF /* help-results.md in Resources */,
+				7D8AF338FF569F1F8D36B0C0 /* help-getting-started.md in Resources */,
+				C71F1D9565D460ADA3A50D1B /* help-tools.md in Resources */,
+				DB1D83270AE0444C549A4CD8 /* help-manifest.json in Resources */,
+				CE4C398B8C4F63672CDE6897 /* help-shortcuts.md in Resources */,
+				CE116B4EC8E0EE2C7C6AAB18 /* NetworkQuality.icon in Resources */,
 				A11111110000000000000003 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -270,6 +312,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A0CC30B09412AEF329900C52 /* ExportFailurePresenter.swift in Sources */,
+				6B09A1EC86C12B4624D44878 /* DiagnosticLog.swift in Sources */,
 				A11111110000000000000001 /* NetworkQualityApp.swift in Sources */,
 				A11111110000000000000002 /* ContentView.swift in Sources */,
 				A11111110000000000000004 /* NetworkQualityResult.swift in Sources */,
@@ -434,12 +478,12 @@
 		A17000000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = NetworkQuality;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = NetworkQuality/NetworkQuality.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1100;
+				CURRENT_PROJECT_VERSION = 1110;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_APP_SANDBOX = NO;
@@ -454,7 +498,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.LucesUmbrarum.NetworkQuality;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -465,12 +509,12 @@
 		A17000000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = NetworkQuality;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = NetworkQuality/NetworkQuality.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1100;
+				CURRENT_PROJECT_VERSION = 1110;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_APP_SANDBOX = NO;
@@ -485,7 +529,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.LucesUmbrarum.NetworkQuality;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -516,6 +560,11 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		F71D31D1AA3AF582F015DC3E /* AppCitizenshipKit */ = {isa = XCLocalSwiftPackageReference; relativePath = Vendor/AppCitizenshipKit; };
+		EF595EDA1A8D499D2DC01ACD /* HelpMenu */ = {isa = XCLocalSwiftPackageReference; relativePath = Vendor/HelpMenu; };
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		A18000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -533,6 +582,8 @@
 			package = A18000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;
 		};
+		74F5FAE23BEC21EBD8F1703D /* AppCitizenshipKit */ = {isa = XCSwiftPackageProductDependency; package = F71D31D1AA3AF582F015DC3E; productName = AppCitizenshipKit; };
+		EC11A9D8B191F693019B861C /* HelpMenu */ = {isa = XCSwiftPackageProductDependency; package = EF595EDA1A8D499D2DC01ACD; productName = HelpMenu; };
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A15000000000000000000001 /* Project object */;

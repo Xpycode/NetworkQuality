@@ -11,6 +11,16 @@ A native macOS application for comprehensive network performance testing and dia
 
 ![NetworkQuality Speed Test Result](03_Screenshots/NetworkQaulity-03-Test-MBps-Result.png)
 
+## Upcoming in v1.1.1 (unreleased)
+
+The current public download remains v1.0.2. The source tree includes these changes for the next release:
+
+- **Connection Info:** a live panel available before a test, showing local and public IPv4/IPv6, dual-stack availability, gateway, subnet, MTU, DNS servers, and detected VPN/proxy settings. Local connection details use native macOS APIs; public addresses require online lookups. Public addresses and their location start hidden each launch, with a Show/Hide button for screenshot privacy.
+- **Bufferbloat grade:** A+ through F based on estimated added latency under load, calculated from idle latency and responsiveness (RPM).
+- **Refreshed app shell:** dark appearance, a fixed compact sidebar, section titles, and a compact toolbar with persistent speed units. The Speed Test screen remembers the last Parallel/Sequential mode and whether Connection Info is expanded.
+- **Updates:** Sparkle update checks from the app menu.
+- **Connection metadata privacy:** identifying connection fields are omitted from speed-test exports and serialized history; diagnostic history retains the targets and results needed to review diagnostics. See Privacy below.
+
 ## Features
 
 ### Speed Testing
@@ -110,10 +120,11 @@ Results include download/upload speeds, latency, and where available, responsive
 
 ## Privacy
 
-- No accounts or sign-up required
-- Test data stays on your device
-- Network requests only go to speed test servers (Apple, Cloudflare, M-Lab) and ipinfo.io for geographic lookup
-- No analytics or telemetry
+- No accounts or sign-up required; no app analytics or telemetry.
+- Histories are stored locally. In the upcoming v1.1.1, identifying connection metadata (local IP addresses, gateway, DNS servers, Wi-Fi SSID/BSSID, and proxy details) is omitted from speed-test exports and serialized connection history. Public IP lookups are for live display.
+- Diagnostic histories intentionally retain target hosts, traceroute hop hostnames/IP addresses, and DNS answers. Diagnostic shares can include these details; review them before sharing.
+- Network requests include Apple, Cloudflare, and M-Lab speed-test services; ipify for public IPv4/IPv6 detection; and ipinfo.io for public-IP and geographic lookups, including route-hop locations. Remote services receive the requests needed to perform those features.
+- Ping, traceroute, and DNS tools contact the selected targets or resolvers; LAN tests communicate with local peers. In v1.1.1, Sparkle checks the update feed and downloads releases from GitHub.
 
 ## License
 
