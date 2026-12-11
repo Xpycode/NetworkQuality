@@ -9,7 +9,7 @@ struct NetworkQualityApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .frame(minWidth: 860, minHeight: 450)
+                .frame(minWidth: 860, minHeight: 480)
                 .preferredColorScheme(.dark)
                 .accentColor(themeManager.accentColor)
         }

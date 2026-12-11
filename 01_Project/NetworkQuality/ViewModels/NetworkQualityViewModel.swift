@@ -4,7 +4,13 @@ import Combine
 
 @MainActor
 class NetworkQualityViewModel: ObservableObject {
-    @Published var testConfiguration = TestConfiguration()
+    @Published var testConfiguration: TestConfiguration {
+        didSet {
+            if testConfiguration.mode != oldValue.mode {
+                preferences.set(testConfiguration.mode.rawValue, forKey: "lastTestMode")
+            }
+        }
+    }
     @Published var results: [NetworkQualityResult] = []
     @Published var speedHistory: [SpeedDataPoint] = []
     @Published var currentResult: NetworkQualityResult?
@@ -13,6 +19,7 @@ class NetworkQualityViewModel: ObservableObject {
     @Published var availableInterfaces: [String] = []
 
     let service = NetworkQualityService()
+    private let preferences: UserDefaults
     private var cancellables = Set<AnyCancellable>()
 
     var isRunning: Bool {
@@ -35,7 +42,14 @@ class NetworkQualityViewModel: ObservableObject {
         service.verboseOutput
     }
 
-    init() {
+    init(preferences: UserDefaults = .standard) {
+        self.preferences = preferences
+        let savedMode = preferences.string(forKey: "lastTestMode")
+            .flatMap(TestMode.init(rawValue:))
+        let defaultMode = preferences.string(forKey: "defaultMode")
+            .flatMap(TestMode.init(rawValue:))
+        testConfiguration = TestConfiguration(mode: savedMode ?? defaultMode ?? .parallel)
+
         service.objectWillChange
             .throttle(for: .milliseconds(100), scheduler: RunLoop.main, latest: true)
             .sink { [weak self] _ in
