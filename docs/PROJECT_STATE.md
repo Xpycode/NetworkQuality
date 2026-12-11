@@ -9,14 +9,14 @@
 
 ## Current Position
 - **Phase:** polish
-- **Focus:** v1.1.1 (1110) notarized and real Sparkle upgrade passed. Await offline/LAN/export/clean-install acceptance and publication decision. Final candidate is running for user testing.
+- **Focus:** v1.1.1 (1110) **published 2026-12-11** (owner: "publish now"): GitHub release v1.1.1, appcast on main, portal page/download updated. Operator checks REL-04/07/09/10 deferred unrun by that instruction — run them post-release.
 - **Status:** in progress
 - **Current handoff:** [v1.1.1 packaged; update passed](sessions/2026-12-11.md#resume--v111-packaged-update-passed).
 - **Last updated:** 2026-12-11
 - **Latest validation:** v1.1.1 universal app/DMG Accepted, stapled/Gatekeeper/EdDSA verified; actual Sparkle 1100→1110 install/relaunch and preference/history retention passed in Atlas. Export/log/IPv6 headless checks passed.
 
 ## Now
-- **Next:** Complete [remaining v1.1.1 operator checks](RELEASE_ACCEPTANCE.md#remaining-operator-checks-on-v111). Then obtain publication approval. No public-feed test claimed.
+- **Next:** Run the deferred [operator checks](RELEASE_ACCEPTANCE.md#remaining-operator-checks-on-v111) against the published build; fix forward in 1.1.2 if any fail. Then v1.2 backlog.
 - **Execution:** [Release fixes](IMPLEMENTATION_PLAN.md): 9/11 complete; SHIP-09/10 passed. SHIP-07/11 blocked on manual acceptance and publication disposition. Branch backup pushed; no main-feed/release publication authorized.
 
 ## Recent
@@ -37,7 +37,7 @@
 | Planning | done | — |
 | Implementation | done | All features shipped |
 | Polish | **active** | Shell migration to Penumbra standard — Phase 4–6 pending |
-| Shipping | paused | v1.1.1 packaged/notarized, real update passed; manual acceptance + publication pending |
+| Shipping | **done** | v1.1.1 published 2026-12-11; post-release operator checks pending |
 
 ## Tech Stack
 - Swift 5.0, SwiftUI
