@@ -112,8 +112,8 @@ struct LANSpeedTestView: View {
                     Text("Connected:")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
-                    ForEach(service.connectedClients, id: \.self) { client in
-                        Text(client)
+                    ForEach(service.connectedClients) { client in
+                        Text(client.displayName)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

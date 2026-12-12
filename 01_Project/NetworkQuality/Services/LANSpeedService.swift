@@ -24,6 +24,91 @@ struct LANDevice: Identifiable, Hashable {
     }
 }
 
+// MARK: - Connected Client
+
+/// A peer connected to this Mac's LAN server, shown by a readable name rather
+/// than the raw endpoint (e.g. `fe80::1c2b:…%en0.53211`).
+struct LANClient: Identifiable, Equatable {
+    let id: ObjectIdentifier
+    var displayName: String
+
+    init(connection: NWConnection) {
+        id = ObjectIdentifier(connection)
+        displayName = Self.provisionalName(for: connection.endpoint)
+    }
+
+    static func provisionalName(for endpoint: NWEndpoint) -> String {
+        guard case .hostPort(let host, _) = endpoint else { return "Nearby Mac" }
+        switch host {
+        case .name(let name, _):
+            return trimmedHostName(name)
+        case .ipv4(let address):
+            return "\(address)"
+        case .ipv6(let address):
+            if let v4 = address.asIPv4 { return "\(v4)" }
+            if address.isLinkLocal {
+                if let interface = address.interface { return "Nearby Mac on \(interface.name)" }
+                return "Nearby Mac"
+            }
+            // Drop any "%scope" suffix from the textual form.
+            return "\(address)".split(separator: "%").first.map(String.init) ?? "\(address)"
+        @unknown default:
+            return "Nearby Mac"
+        }
+    }
+
+    /// Blocking reverse lookup; call off the main actor.
+    static func reverseLookup(_ host: NWEndpoint.Host) -> String? {
+        var storage = sockaddr_storage()
+        let length: socklen_t
+        switch host {
+        case .ipv4(let address):
+            var sin = sockaddr_in()
+            sin.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            sin.sin_family = sa_family_t(AF_INET)
+            address.rawValue.withUnsafeBytes { raw in
+                withUnsafeMutableBytes(of: &sin.sin_addr) { $0.copyBytes(from: raw) }
+            }
+            withUnsafeMutableBytes(of: &storage) { dst in
+                withUnsafeBytes(of: sin) { dst.copyBytes(from: $0) }
+            }
+            length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        case .ipv6(let address):
+            var sin6 = sockaddr_in6()
+            sin6.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+            sin6.sin6_family = sa_family_t(AF_INET6)
+            sin6.sin6_scope_id = UInt32(address.interface?.index ?? 0)
+            address.rawValue.withUnsafeBytes { raw in
+                withUnsafeMutableBytes(of: &sin6.sin6_addr) { $0.copyBytes(from: raw) }
+            }
+            withUnsafeMutableBytes(of: &storage) { dst in
+                withUnsafeBytes(of: sin6) { dst.copyBytes(from: $0) }
+            }
+            length = socklen_t(MemoryLayout<sockaddr_in6>.size)
+        default:
+            return nil
+        }
+
+        var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        let status = withUnsafePointer(to: &storage) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getnameinfo($0, length, &buffer, socklen_t(buffer.count), nil, 0, NI_NAMEREQD)
+            }
+        }
+        guard status == 0 else { return nil }
+        let name = trimmedHostName(String(cString: buffer))
+        return name.isEmpty ? nil : name
+    }
+
+    /// "Simons-MacBook-Pro.local." → "Simons-MacBook-Pro"
+    static func trimmedHostName(_ name: String) -> String {
+        var result = name
+        if result.hasSuffix(".") { result.removeLast() }
+        if result.lowercased().hasSuffix(".local") { result.removeLast(6) }
+        return result
+    }
+}
+
 // MARK: - Test Result
 
 struct LANSpeedResult: Identifiable {
@@ -66,7 +151,7 @@ class LANSpeedService: ObservableObject {
     @Published var testProgress = LANTestProgress()
     @Published var lastResult: LANSpeedResult?
     @Published var serverStatus = "Not running"
-    @Published var connectedClients: [String] = []
+    @Published var connectedClients: [LANClient] = []
 
     private let serviceType = "_nqspeedtest._tcp"
     private let serviceDomain = "local."
@@ -143,8 +228,9 @@ class LANSpeedService: ObservableObject {
     private func handleNewConnection(_ connection: NWConnection) {
         serverConnections.append(connection)
 
-        let clientName = connection.endpoint.debugDescription
-        connectedClients.append(clientName)
+        let client = LANClient(connection: connection)
+        connectedClients.append(client)
+        resolveClientName(for: connection)
 
         connection.stateUpdateHandler = { [weak self] state in
             Task { @MainActor in
@@ -166,8 +252,23 @@ class LANSpeedService: ObservableObject {
         if let index = serverConnections.firstIndex(where: { $0 === connection }) {
             serverConnections.remove(at: index)
         }
-        let clientName = connection.endpoint.debugDescription
-        connectedClients.removeAll { $0 == clientName }
+        let id = ObjectIdentifier(connection)
+        connectedClients.removeAll { $0.id == id }
+    }
+
+    /// Replaces the provisional label with the peer's Bonjour host name when a
+    /// reverse lookup succeeds (link-local IPv6 peers resolve through mDNS).
+    private func resolveClientName(for connection: NWConnection) {
+        guard case .hostPort(let host, _) = connection.endpoint else { return }
+        let id = ObjectIdentifier(connection)
+        Task.detached(priority: .utility) {
+            guard let name = LANClient.reverseLookup(host) else { return }
+            await MainActor.run { [weak self] in
+                guard let self,
+                      let index = self.connectedClients.firstIndex(where: { $0.id == id }) else { return }
+                self.connectedClients[index].displayName = name
+            }
+        }
     }
 
     private func handleServerConnection(_ connection: NWConnection) {

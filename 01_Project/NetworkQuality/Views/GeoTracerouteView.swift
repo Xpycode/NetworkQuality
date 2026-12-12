@@ -271,29 +271,58 @@ struct GeoTracerouteView: View {
 
     private func fitMapToRoute() {
         let coords = hopsWithCoordinates.compactMap { $0.coordinate }
-        guard !coords.isEmpty else { return }
-
-        let lats = coords.map { $0.latitude }
-        let lons = coords.map { $0.longitude }
-
-        let minLat = lats.min() ?? 0
-        let maxLat = lats.max() ?? 0
-        let minLon = lons.min() ?? 0
-        let maxLon = lons.max() ?? 0
-
-        let center = CLLocationCoordinate2D(
-            latitude: (minLat + maxLat) / 2,
-            longitude: (minLon + maxLon) / 2
-        )
-
-        let span = MKCoordinateSpan(
-            latitudeDelta: max((maxLat - minLat) * 1.5, 5),
-            longitudeDelta: max((maxLon - minLon) * 1.5, 5)
-        )
-
+        guard let rect = Self.routeRect(for: coords) else { return }
         withAnimation {
-            session.mapPosition = .region(MKCoordinateRegion(center: center, span: span))
+            session.mapPosition = .rect(rect)
         }
+    }
+
+    /// Map rect covering every located hop. Built in map points (not degrees) so
+    /// MapKit fits it to both the width and height of the map, whatever the
+    /// panel's aspect ratio. Takes the short way across the 180th meridian and
+    /// leaves extra room at the top for the legend overlay.
+    static func routeRect(for coords: [CLLocationCoordinate2D]) -> MKMapRect? {
+        guard !coords.isEmpty else { return nil }
+        let worldWidth = MKMapRect.world.width
+        var points = coords.map(MKMapPoint.init)
+
+        // Find the widest horizontal gap (including the wrap-around gap); the
+        // route is drawn on the other side of it.
+        let xs = points.map(\.x).sorted()
+        var widestGap = worldWidth - (xs.last! - xs.first!)
+        var cutAfter: Double?
+        for i in 0..<(xs.count - 1) where xs[i + 1] - xs[i] > widestGap {
+            widestGap = xs[i + 1] - xs[i]
+            cutAfter = xs[i]
+        }
+        if let cutAfter {
+            points = points.map { $0.x <= cutAfter ? MKMapPoint(x: $0.x + worldWidth, y: $0.y) : $0 }
+        }
+
+        let minX = points.map(\.x).min()!, maxX = points.map(\.x).max()!
+        let minY = points.map(\.y).min()!, maxY = points.map(\.y).max()!
+        let centerLatitude = MKMapPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2).coordinate.latitude
+        let minimumSide = MKMapPointsPerMeterAtLatitude(centerLatitude) * 400_000 // ~400 km
+
+        let width = max(maxX - minX, minimumSide)
+        let height = max(maxY - minY, minimumSide)
+        let padX = width * 0.2
+        let padTop = height * 0.45, padBottom = height * 0.2
+
+        var rect = MKMapRect(
+            x: (minX + maxX - width) / 2 - padX,
+            y: (minY + maxY - height) / 2 - padTop,
+            width: width + padX * 2,
+            height: height + padTop + padBottom
+        )
+        // Keep within one world vertically and horizontally.
+        if rect.width > worldWidth {
+            rect.origin.x = rect.midX - worldWidth / 2
+            rect.size.width = worldWidth
+        }
+        rect.origin.y = max(0, rect.origin.y)
+        rect.size.height = min(rect.height, MKMapRect.world.height - rect.origin.y)
+        return rect
     }
 }
 
