@@ -223,8 +223,8 @@ actor CloudflareSpeedTestProvider: SpeedTestProvider {
     private func measureDownload(onProgress: @escaping @Sendable (SpeedTestProgress) -> Void) async -> Double {
         var totalBytes: Int64 = 0
         var totalTime: TimeInterval = 0
-        var speeds: [Double] = []
         let providerName = name
+        let chunkCount = Double(downloadSizes.count)
 
         for (index, size) in downloadSizes.enumerated() {
             if Task.isCancelled { break }
@@ -233,33 +233,32 @@ actor CloudflareSpeedTestProvider: SpeedTestProvider {
             var request = URLRequest(url: url)
             request.timeoutInterval = 30
 
-            let start = Date()
             do {
-                let (data, _) = try await URLSession.shared.data(for: request)
-                let elapsed = Date().timeIntervalSince(start)
-
-                totalBytes += Int64(data.count)
-                totalTime += elapsed
-
-                let speedMbps = Double(data.count * NetworkQualityConstants.bitsPerByte) / elapsed / NetworkQualityConstants.megabit
-                speeds.append(speedMbps)
-
-                let progress = 0.1 + (Double(index + 1) / Double(downloadSizes.count)) * 0.4
-                onProgress(SpeedTestProgress(provider: providerName, phase: .download, progress: progress, currentSpeed: speedMbps))
+                let sample = try await CloudflareTransfer.run(request, expectedBytes: size, isUpload: false) { bytes, elapsed in
+                    // Report a live rate while the chunk is still downloading, so a
+                    // slow large chunk is visible instead of the last finished chunk's speed.
+                    guard elapsed > 0 else { return }
+                    let fraction = min(Double(bytes) / Double(size), 1)
+                    let progress = 0.1 + ((Double(index) + fraction) / chunkCount) * 0.4
+                    let speedMbps = Double(bytes * Int64(NetworkQualityConstants.bitsPerByte)) / elapsed / NetworkQualityConstants.megabit
+                    onProgress(SpeedTestProgress(provider: providerName, phase: .download, progress: progress, currentSpeed: speedMbps))
+                }
+                totalBytes += sample.bytes
+                totalTime += sample.elapsed
             } catch {
                 continue
             }
         }
 
-        guard !speeds.isEmpty else { return 0 }
+        guard totalTime > 0, totalBytes > 0 else { return 0 }
         return Double(totalBytes * Int64(NetworkQualityConstants.bitsPerByte)) / totalTime / NetworkQualityConstants.megabit
     }
 
     private func measureUpload(onProgress: @escaping @Sendable (SpeedTestProgress) -> Void) async -> Double {
         var totalBytes: Int64 = 0
         var totalTime: TimeInterval = 0
-        var speeds: [Double] = []
         let providerName = name
+        let chunkCount = Double(uploadSizes.count)
 
         guard let buffer = uploadBuffer else { return 0 }
 
@@ -273,25 +272,22 @@ actor CloudflareSpeedTestProvider: SpeedTestProvider {
             request.httpBody = buffer.prefix(size)
             request.timeoutInterval = 30
 
-            let start = Date()
             do {
-                let (_, _) = try await URLSession.shared.data(for: request)
-                let elapsed = Date().timeIntervalSince(start)
-
-                totalBytes += Int64(size)
-                totalTime += elapsed
-
-                let speedMbps = Double(size * NetworkQualityConstants.bitsPerByte) / elapsed / NetworkQualityConstants.megabit
-                speeds.append(speedMbps)
-
-                let progress = 0.6 + (Double(index + 1) / Double(uploadSizes.count)) * 0.35
-                onProgress(SpeedTestProgress(provider: providerName, phase: .upload, progress: progress, currentSpeed: speedMbps))
+                let sample = try await CloudflareTransfer.run(request, expectedBytes: size, isUpload: true) { bytes, elapsed in
+                    guard elapsed > 0 else { return }
+                    let fraction = min(Double(bytes) / Double(size), 1)
+                    let progress = 0.6 + ((Double(index) + fraction) / chunkCount) * 0.35
+                    let speedMbps = Double(bytes * Int64(NetworkQualityConstants.bitsPerByte)) / elapsed / NetworkQualityConstants.megabit
+                    onProgress(SpeedTestProgress(provider: providerName, phase: .upload, progress: progress, currentSpeed: speedMbps))
+                }
+                totalBytes += sample.bytes
+                totalTime += sample.elapsed
             } catch {
                 continue
             }
         }
 
-        guard !speeds.isEmpty else { return 0 }
+        guard totalTime > 0, totalBytes > 0 else { return 0 }
         return Double(totalBytes * Int64(NetworkQualityConstants.bitsPerByte)) / totalTime / NetworkQualityConstants.megabit
     }
 
@@ -302,6 +298,93 @@ actor CloudflareSpeedTestProvider: SpeedTestProvider {
             arc4random_buf(baseAddress, size)
         }
         return data
+    }
+}
+
+// MARK: - Cloudflare Transfer (live-sampled URLSession task)
+
+/// Runs one Cloudflare download/upload request and samples its byte count every
+/// 250 ms, so callers can show a live rate instead of waiting for the whole chunk.
+/// Non-2xx responses are treated as failures: before, an error page (for example a
+/// rate-limit response) was silently counted as a tiny, very slow "download".
+private final class CloudflareTransfer: @unchecked Sendable {
+    typealias Sample = (bytes: Int64, elapsed: TimeInterval)
+
+    private let lock = NSLock()
+    private var task: URLSessionDataTask?
+    private var timer: DispatchSourceTimer?
+    private var cancelled = false
+
+    static func run(
+        _ request: URLRequest,
+        expectedBytes: Int,
+        isUpload: Bool,
+        onSample: @escaping @Sendable (Int64, TimeInterval) -> Void
+    ) async throws -> Sample {
+        let transfer = CloudflareTransfer()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Sample, Error>) in
+                transfer.start(request, expectedBytes: expectedBytes, isUpload: isUpload, onSample: onSample, continuation: continuation)
+            }
+        } onCancel: {
+            transfer.cancel()
+        }
+    }
+
+    private func start(
+        _ request: URLRequest,
+        expectedBytes: Int,
+        isUpload: Bool,
+        onSample: @escaping @Sendable (Int64, TimeInterval) -> Void,
+        continuation: CheckedContinuation<Sample, Error>
+    ) {
+        let start = Date()
+        let dataTask = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            self?.stopTimer()
+            if let error {
+                continuation.resume(throwing: error)
+                return
+            }
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                continuation.resume(throwing: URLError(.badServerResponse))
+                return
+            }
+            let bytes = isUpload ? Int64(request.httpBody?.count ?? expectedBytes) : Int64(data?.count ?? 0)
+            continuation.resume(returning: (bytes, Date().timeIntervalSince(start)))
+        }
+
+        let sampler = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
+        sampler.schedule(deadline: .now() + 0.25, repeating: 0.25)
+        sampler.setEventHandler { [weak dataTask] in
+            guard let dataTask else { return }
+            let bytes = isUpload ? dataTask.countOfBytesSent : dataTask.countOfBytesReceived
+            onSample(bytes, Date().timeIntervalSince(start))
+        }
+
+        let alreadyCancelled = lock.withLock { () -> Bool in
+            task = dataTask
+            timer = sampler
+            return cancelled
+        }
+        sampler.resume()
+        dataTask.resume()
+        if alreadyCancelled { dataTask.cancel() }
+    }
+
+    private func stopTimer() {
+        let sampler = lock.withLock { () -> DispatchSourceTimer? in
+            defer { timer = nil }
+            return timer
+        }
+        sampler?.cancel()
+    }
+
+    private func cancel() {
+        let dataTask = lock.withLock { () -> URLSessionDataTask? in
+            cancelled = true
+            return task
+        }
+        dataTask?.cancel()
     }
 }
 

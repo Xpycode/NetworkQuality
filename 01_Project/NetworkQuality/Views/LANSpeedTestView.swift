@@ -19,6 +19,7 @@ struct LANSpeedTestView: View {
             // Right panel: Test results
             rightPanel
         }
+        .splitViewBelowToolbar()
         .onAppear {
             service.startDiscovery()
         }

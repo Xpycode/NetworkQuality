@@ -120,35 +120,95 @@ actor SendableRingBuffer<Element: Sendable> {
     var count: Int { buffer.count }
 }
 
-// MARK: - Process Output Accumulator (Actor-based)
+// MARK: - Process Output Accumulator
 
-actor ProcessOutputAccumulator {
+/// Collects a child process's stdout/stderr. Appends happen synchronously on the
+/// pipe's readability handler so no chunk can be lost or reordered, and every
+/// chunk is stored before the process's termination is observed.
+final class ProcessOutputAccumulator: @unchecked Sendable {
+    private let lock = NSLock()
     private var outputData = Data()
     private var errorData = Data()
 
     func appendOutput(_ data: Data) {
-        outputData.append(data)
+        lock.withLock { outputData.append(data) }
     }
 
     func appendError(_ data: Data) {
-        errorData.append(data)
-    }
-
-    func getOutputData() -> Data {
-        outputData
-    }
-
-    func getErrorData() -> Data {
-        errorData
+        lock.withLock { errorData.append(data) }
     }
 
     func getOutputString() -> String? {
-        String(data: outputData, encoding: .utf8)
+        lock.withLock { String(data: outputData, encoding: .utf8) }
     }
 
     func getErrorString() -> String? {
-        String(data: errorData, encoding: .utf8)
+        lock.withLock { String(data: errorData, encoding: .utf8) }
     }
+}
+
+/// Pulls the failure reason out of networkQuality's combined output: an
+/// `error_code`/`error_domain` pair from JSON output, else the last plain-text line
+/// that is not part of a JSON document or a progress update.
+func networkQualityReason(fromOutput output: String?) -> String? {
+    guard let output, !output.isEmpty else { return nil }
+
+    // JSON output on failure carries error fields.
+    if let start = output.lastIndex(of: "{"), let end = output.lastIndex(of: "}"), start < end,
+       let data = String(output[start...end]).data(using: .utf8),
+       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+        let code = json["error_code"].map { "\($0)" }
+        let domain = json["error_domain"] as? String
+        if code != nil || domain != nil {
+            return "networkQuality reported error \(code ?? "?")\(domain.map { " (\($0))" } ?? "")"
+        }
+    }
+
+    // Text-mode failures print "Error: Error Domain=… NSLocalizedDescription=<reason>, …".
+    if let range = output.range(of: #"NSLocalizedDescription=[^,}\r\n]+"#, options: .regularExpression) {
+        let reason = output[range].dropFirst("NSLocalizedDescription=".count)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !reason.isEmpty { return reason }
+    }
+    if let range = output.range(of: #"Error Domain=\S+ Code=-?\d+"#, options: .regularExpression) {
+        return "networkQuality failed: \(output[range])"
+    }
+
+    let lines = output
+        .replacingOccurrences(of: "\r", with: "\n")
+        .replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
+        .components(separatedBy: "\n")
+        .map { $0.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.controlCharacters)) }
+        .filter { !$0.isEmpty && $0 != "^D" } // `script` echoes a literal "^D" on exit
+
+    let looksLikeData: (String) -> Bool = { line in
+        guard let first = line.first else { return true }
+        return "{}[]\"0123456789-".contains(first)
+            || line.hasPrefix("Downlink") || line.hasPrefix("Uplink")
+            || line.hasPrefix("Responsiveness") || line.hasPrefix("Idle Latency")
+    }
+    if let line = lines.last(where: { !looksLikeData($0) }) {
+        return line.count <= 300 ? line : String(line.prefix(300)) + "…"
+    }
+    return nil
+}
+
+/// Builds a non-empty, human-readable reason for a failed networkQuality run.
+/// The tool sometimes exits non-zero without writing anything to stderr; showing
+/// that empty string produced a bare "Execution failed:" in the UI.
+func networkQualityFailureMessage(stderr: String?, stdout: String?, process: Process) -> String {
+    func trimmed(_ text: String?) -> String? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+    if let message = trimmed(stderr) { return message }
+    // The streaming runner goes through `script` (a pseudo-terminal), which folds the
+    // tool's stderr into stdout, so the reason is usually the last line of stdout.
+    if let message = networkQualityReason(fromOutput: stdout) { return message }
+    if process.terminationReason == .uncaughtSignal {
+        return "networkQuality was terminated by signal \(process.terminationStatus)"
+    }
+    return "networkQuality exited with status \(process.terminationStatus) and gave no reason. Try again."
 }
 
 // MARK: - Runner Configuration
@@ -298,7 +358,37 @@ actor AppleNetworkQualityRunner {
 
     // MARK: - Run Test with Live Progress
 
+    /// Runs networkQuality, retrying once when Apple's test server rejects a request.
+    ///
+    /// The tool sometimes aborts with "Incorrect response status code on latency
+    /// measuring connection" (seen in sequential mode, over a VPN). It is transient:
+    /// the next run usually passes, so one silent retry spares the user a failure.
     func runTest(
+        config: RunnerConfiguration,
+        onProgress: @escaping @Sendable (RunnerProgress) -> Void
+    ) async throws -> RunnerResult {
+        do {
+            return try await runTestOnce(config: config, onProgress: onProgress)
+        } catch NetworkQualityError.executionFailed(let message)
+            where Self.isTransientServerRejection(message) && !isCancelled {
+            NetworkQualityLogger.runner.info("Retrying after transient server rejection: \(message)")
+            do {
+                return try await runTestOnce(config: config, onProgress: onProgress)
+            } catch NetworkQualityError.executionFailed(let retryMessage)
+                where Self.isTransientServerRejection(retryMessage) {
+                NetworkQualityLogger.runner.error("Retry also rejected: \(retryMessage)")
+                throw NetworkQualityError.executionFailed(config.mode == .sequential
+                    ? "Apple's test server rejected the test twice. Try Parallel mode, or try again later."
+                    : "Apple's test server rejected the test twice. Try again later.")
+            }
+        }
+    }
+
+    nonisolated static func isTransientServerRejection(_ message: String) -> Bool {
+        message.localizedCaseInsensitiveContains("Incorrect response status code")
+    }
+
+    private func runTestOnce(
         config: RunnerConfiguration,
         onProgress: @escaping @Sendable (RunnerProgress) -> Void
     ) async throws -> RunnerResult {
@@ -346,8 +436,8 @@ actor AppleNetworkQualityRunner {
             let data = handle.availableData
             guard !data.isEmpty else { return }
 
+            accumulator.appendOutput(data)
             Task {
-                await accumulator.appendOutput(data)
                 if let output = String(data: data, encoding: .utf8) {
                     await self.parseProgress(output, state: progressState, isSequential: isSequential, startTime: startTime, onProgress: onProgress)
                 }
@@ -358,8 +448,8 @@ actor AppleNetworkQualityRunner {
             let data = handle.availableData
             guard !data.isEmpty else { return }
 
+            accumulator.appendError(data)
             Task {
-                await accumulator.appendError(data)
                 if let output = String(data: data, encoding: .utf8) {
                     await self.parseProgress(output, state: progressState, isSequential: isSequential, startTime: startTime, onProgress: onProgress)
                 }
@@ -385,8 +475,8 @@ actor AppleNetworkQualityRunner {
         // Read any remaining data
         let remainingOutput = outputPipe.fileHandleForReading.readDataToEndOfFile()
         let remainingError = errorPipe.fileHandleForReading.readDataToEndOfFile()
-        await accumulator.appendOutput(remainingOutput)
-        await accumulator.appendError(remainingError)
+        accumulator.appendOutput(remainingOutput)
+        accumulator.appendError(remainingError)
 
         currentProcess = nil
 
@@ -395,13 +485,17 @@ actor AppleNetworkQualityRunner {
             if isCancelled {
                 throw NetworkQualityError.cancelled
             }
-            let errorString = await accumulator.getErrorString() ?? "Unknown error"
+            let errorString = networkQualityFailureMessage(
+                stderr: accumulator.getErrorString(),
+                stdout: accumulator.getOutputString(),
+                process: process
+            )
             logger.error("networkQuality failed with status \(process.terminationStatus): \(errorString)")
             throw NetworkQualityError.executionFailed(errorString)
         }
 
         // Parse results
-        guard let fullOutput = await accumulator.getOutputString() else {
+        guard let fullOutput = accumulator.getOutputString() else {
             throw NetworkQualityError.parseError("Could not decode output")
         }
 
@@ -471,7 +565,11 @@ actor AppleNetworkQualityRunner {
             if isCancelled {
                 throw NetworkQualityError.cancelled
             }
-            let errorString = String(data: errorData, encoding: .utf8) ?? "Unknown error"
+            let errorString = networkQualityFailureMessage(
+                stderr: String(data: errorData, encoding: .utf8),
+                stdout: String(data: outputData, encoding: .utf8),
+                process: process
+            )
             throw NetworkQualityError.executionFailed(errorString)
         }
 

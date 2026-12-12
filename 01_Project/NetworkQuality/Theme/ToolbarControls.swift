@@ -59,3 +59,23 @@ extension ToolbarContent {
         }
     }
 }
+
+// MARK: - Split views below the toolbar
+
+extension View {
+    /// Keeps an `HSplitView` below the window toolbar.
+    ///
+    /// The AppKit split view behind `HSplitView` stretches into the top safe area
+    /// of this hidden-title-bar window (its frame starts at the window's top edge),
+    /// so the first rows of each pane sit behind the toolbar (LAN Speed, Route Map).
+    /// A view only extends into a safe area it touches; a hairline spacer above the
+    /// split view stops it touching the top edge, so it stays below the toolbar.
+    func splitViewBelowToolbar() -> some View {
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: 1)
+                .accessibilityHidden(true)
+            self
+        }
+    }
+}
