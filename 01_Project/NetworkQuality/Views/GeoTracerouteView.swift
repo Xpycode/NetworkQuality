@@ -22,6 +22,9 @@ struct GeoTracerouteView: View {
     @ObservedObject private var tracerouteService: TracerouteService
     @ObservedObject private var geoService: GeoIPService
 
+    /// Size of the map panel, used to frame the route for the narrower side.
+    @State private var mapSize: CGSize = .zero
+
     init(session: RouteMapSession) {
         self.session = session
         self.tracerouteService = session.tracerouteService
@@ -151,7 +154,7 @@ struct GeoTracerouteView: View {
         Map(position: $session.mapPosition) {
             // Route polyline connecting hops
             if hopsWithCoordinates.count >= 2 {
-                MapPolyline(coordinates: hopsWithCoordinates.compactMap { $0.coordinate })
+                MapPolyline(coordinates: hopsWithCoordinates.compactMap { $0.coordinate }, contourStyle: .geodesic)
                     .stroke(.blue.opacity(0.6), lineWidth: 3)
             }
 
@@ -164,6 +167,14 @@ struct GeoTracerouteView: View {
                         }
                 }
                 .annotationTitles(.hidden)
+            }
+        }
+        .mapStyle(.hybrid(elevation: .realistic))
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { mapSize = proxy.size }
+                    .onChange(of: proxy.size) { _, newSize in mapSize = newSize }
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -271,58 +282,67 @@ struct GeoTracerouteView: View {
 
     private func fitMapToRoute() {
         let coords = hopsWithCoordinates.compactMap { $0.coordinate }
-        guard let rect = Self.routeRect(for: coords) else { return }
+        guard let camera = Self.routeCamera(for: coords, viewSize: mapSize) else { return }
         withAnimation {
-            session.mapPosition = .rect(rect)
+            session.mapPosition = .camera(camera)
         }
     }
 
-    /// Map rect covering every located hop. Built in map points (not degrees) so
-    /// MapKit fits it to both the width and height of the map, whatever the
-    /// panel's aspect ratio. Takes the short way across the 180th meridian and
-    /// leaves extra room at the top for the legend overlay.
-    static func routeRect(for coords: [CLLocationCoordinate2D]) -> MKMapRect? {
-        guard !coords.isEmpty else { return nil }
-        let worldWidth = MKMapRect.world.width
-        var points = coords.map(MKMapPoint.init)
+    /// Camera that shows every located hop on the hybrid globe.
+    ///
+    /// Aims at the route's midpoint on the sphere (correct across the 180th
+    /// meridian and the poles), then backs off until the farthest hop fits
+    /// inside the narrower side of the panel. A flat 2D map caps zoom-out so a
+    /// route like Berlin–Cupertino could not fit a narrow panel; the globe
+    /// (realistic elevation) has no such cap.
+    static func routeCamera(for coords: [CLLocationCoordinate2D], viewSize: CGSize) -> MapCamera? {
+        guard let first = coords.first else { return nil }
+        let earthRadius = 6_371_000.0
+        let degrees = Double.pi / 180
 
-        // Find the widest horizontal gap (including the wrap-around gap); the
-        // route is drawn on the other side of it.
-        let xs = points.map(\.x).sorted()
-        var widestGap = worldWidth - (xs.last! - xs.first!)
-        var cutAfter: Double?
-        for i in 0..<(xs.count - 1) where xs[i + 1] - xs[i] > widestGap {
-            widestGap = xs[i + 1] - xs[i]
-            cutAfter = xs[i]
-        }
-        if let cutAfter {
-            points = points.map { $0.x <= cutAfter ? MKMapPoint(x: $0.x + worldWidth, y: $0.y) : $0 }
+        func unitVector(_ c: CLLocationCoordinate2D) -> SIMD3<Double> {
+            let lat = c.latitude * degrees, lon = c.longitude * degrees
+            return SIMD3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat))
         }
 
-        let minX = points.map(\.x).min()!, maxX = points.map(\.x).max()!
-        let minY = points.map(\.y).min()!, maxY = points.map(\.y).max()!
-        let centerLatitude = MKMapPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2).coordinate.latitude
-        let minimumSide = MKMapPointsPerMeterAtLatitude(centerLatitude) * 400_000 // ~400 km
+        func angle(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double {
+            acos(max(-1, min(1, (a * b).sum())))
+        }
 
-        let width = max(maxX - minX, minimumSide)
-        let height = max(maxY - minY, minimumSide)
-        let padX = width * 0.2
-        let padTop = height * 0.45, padBottom = height * 0.2
-
-        var rect = MKMapRect(
-            x: (minX + maxX - width) / 2 - padX,
-            y: (minY + maxY - height) / 2 - padTop,
-            width: width + padX * 2,
-            height: height + padTop + padBottom
+        // Aim between the two hops farthest apart, so several hops in one city
+        // don't pull the view toward that end of the route.
+        let vectors = coords.map(unitVector)
+        var ends = (vectors[0], vectors[0])
+        var widest = 0.0
+        for i in vectors.indices {
+            for j in vectors.indices where j > i {
+                let a = angle(vectors[i], vectors[j])
+                if a > widest { widest = a; ends = (vectors[i], vectors[j]) }
+            }
+        }
+        var mid = ends.0 + ends.1
+        let length = (mid * mid).sum().squareRoot()
+        mid = length > 1e-6 ? mid / length : unitVector(first)
+        let center = CLLocationCoordinate2D(
+            latitude: asin(max(-1, min(1, mid.z))) / degrees,
+            longitude: atan2(mid.y, mid.x) / degrees
         )
-        // Keep within one world vertically and horizontally.
-        if rect.width > worldWidth {
-            rect.origin.x = rect.midX - worldWidth / 2
-            rect.size.width = worldWidth
-        }
-        rect.origin.y = max(0, rect.origin.y)
-        rect.size.height = min(rect.height, MKMapRect.world.height - rect.origin.y)
-        return rect
+
+        // Largest angle (radians) between the midpoint and any hop, plus margin.
+        let farthest = vectors.map { angle($0, mid) }.max() ?? 0
+        let radius = min(farthest * 1.25 + 2 * degrees, 75 * degrees)
+
+        // MapKit's camera sees about 30° vertically; use the narrower side,
+        // shrunk a little so markers and the legend overlay stay clear.
+        let halfVertical = 15 * degrees
+        let aspect: Double = viewSize.height > 0 ? Double(viewSize.width / viewSize.height) : 1
+        let halfNarrow = aspect < 1 ? atan(tan(halfVertical) * aspect) : halfVertical
+        let usableHalf = halfNarrow * 0.85
+
+        // Distance from the surface at `center` at which a point `radius` away
+        // on the sphere sits at the edge of the view.
+        let distance = earthRadius * sin(radius) / tan(usableHalf) - earthRadius * (1 - cos(radius))
+        return MapCamera(centerCoordinate: center, distance: max(distance, 1_000_000), heading: 0, pitch: 0)
     }
 }
 
